@@ -121,6 +121,24 @@ set(mom_cpp_sources
 # properties are directory-scoped, so this covers both targets above.
 if(AMReX_GPU_BACKEND STREQUAL "CUDA")
     set_source_files_properties(${mom_cpp_sources} PROPERTIES LANGUAGE CUDA)
+    # Without this, CUDA_ARCHITECTURES falls back to CMake's own default
+    # (compute_52) instead of matching AMReX's actual build (e.g. compute_80).
+    # Device-linking objects built for mismatched architectures fails opaquely
+    # in nvlink ("unexpected data in module_ids").
+    set_target_properties(mom_kernels PROPERTIES CUDA_ARCHITECTURES "${AMREX_CUDA_ARCHS}")
+    # mom_kernels/mom_bridge are intermediate static libraries, not the final
+    # link unit. CUDA_RESOLVE_DEVICE_SYMBOLS defaulting ON for them makes CMake
+    # perform a premature, partial device link and embed the resulting
+    # (already-resolved) cmake_device_link.o inside the archive, which then
+    # corrupts nvlink's module-id table ("unexpected data in module_ids") when
+    # mixed with raw relocatable device objects at the final executable's real
+    # device link. Only that final link unit should resolve device symbols.
+    set_target_properties(mom_kernels PROPERTIES CUDA_RESOLVE_DEVICE_SYMBOLS OFF)
+    if(TARGET mom_bridge)
+        set_target_properties(mom_bridge PROPERTIES
+            CUDA_ARCHITECTURES "${AMREX_CUDA_ARCHS}"
+            CUDA_RESOLVE_DEVICE_SYMBOLS OFF)
+    endif()
 endif()
 
 # To ensure bit-identical results with the Fortran reference, we need to
