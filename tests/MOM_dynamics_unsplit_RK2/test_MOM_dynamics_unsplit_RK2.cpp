@@ -103,6 +103,12 @@ TEST(DynUnsplitRK2Test, TidesIsFatal) {
   expect_fatal_from_stepper("MOM_override_tides");
 }
 
+// The continuity solver accepts this halo of 3, but the Coriolis scheme's
+// stencil is 4.
+TEST(DynUnsplitRK2Test, HaloNarrowerThanCoriolisStencilIsFatal) {
+  expect_fatal_from_stepper("MOM_override_narrow_halo");
+}
+
 // One step from double_gyre's state at rest, on one box and on six. Without
 // wind every force term is 0, and the pressure force is still a stub, so the
 // state stays at rest and h doesn't change. This checks that the step runs,

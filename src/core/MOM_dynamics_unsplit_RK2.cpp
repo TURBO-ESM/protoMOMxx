@@ -1,5 +1,7 @@
 #include "MOM_dynamics_unsplit_RK2.hpp"
 
+#include <algorithm>
+
 #include <AMReX_Gpu.H>
 #include <AMReX_MFIter.H>
 
@@ -137,6 +139,18 @@ DynUnsplitRK2 make_dyn_unsplit_RK2(const Domain &domain, const Grid &G, const Ve
                     .pressure_force = make_pressure_force(G, GV, params),
                     .hor_visc = make_hor_visc(domain, G, GV, params),
                     .vertvisc = make_vertvisc(G, GV, params)};
+
+  // The step averages the thicknesses on as many halo points as the Coriolis
+  // stencil reaches, and sums the fluxes on 2, so the halo must be as wide.
+  const int halo_needed = std::max(dyn.coriolis_adv.stencil(), 2);
+  if (domain.ni_halo() < halo_needed) {
+    logger::fatal("make_dyn_unsplit_RK2: the x-halo needs to be increased by ",
+                  halo_needed - domain.ni_halo(), ".");
+  }
+  if (domain.nj_halo() < halo_needed) {
+    logger::fatal("make_dyn_unsplit_RK2: the y-halo needs to be increased by ",
+                  halo_needed - domain.nj_halo(), ".");
+  }
 
   return dyn;
 }
