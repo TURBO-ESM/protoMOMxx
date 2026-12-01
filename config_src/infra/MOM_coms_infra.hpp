@@ -6,10 +6,9 @@
 /// src/framework/MOM_coms builds the reproducing sums on these, as MOM6's
 /// MOM_coms does on MOM_coms_infra.
 
-#include <span>
-
 #include <AMReX_INT.H>
 #include <AMReX_REAL.H>
+#include <AMReX_Vector.H>
 
 namespace MOM {
 
@@ -31,17 +30,17 @@ void sum_across_PEs(int &value);
 /// place. MOM6's sum_across_PEs. A collective call. Integer sums are exact,
 /// so they reproduce across PE counts and layouts.
 /// @param values The values. On return, the sums over all PEs.
-void sum_across_PEs(std::span<amrex::Long> values);
+void sum_across_PEs(amrex::Vector<amrex::Long> &values);
 
 /// @brief Sum each element of a list of reals across all PEs, in place.
 /// MOM6's sum_across_PEs. A collective call. The sum is not reproducing
 /// unless at most one PE has a nonzero value for each element.
 /// @param values The values. On return, the sums over all PEs.
-void sum_across_PEs(std::span<amrex::Real> values);
+void sum_across_PEs(amrex::Vector<amrex::Real> &values);
 
 /// @brief Take the maximum of each element of a list of reals across all
 /// PEs, in place. MOM6's max_across_PEs. A collective call.
 /// @param values The values. On return, the maxima over all PEs.
-void max_across_PEs(std::span<amrex::Real> values);
+void max_across_PEs(amrex::Vector<amrex::Real> &values);
 
 } // namespace MOM

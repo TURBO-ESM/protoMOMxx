@@ -13,10 +13,10 @@ bool is_root_pe() { return TIM::pe() == TIM::root_pe(); }
 
 void sum_across_PEs(int &value) { TIM::sum(value); }
 
-void sum_across_PEs(const std::span<amrex::Long> values) { TIM::sum(values); }
+void sum_across_PEs(amrex::Vector<amrex::Long> &values) { TIM::sum(values); }
 
-void sum_across_PEs(const std::span<amrex::Real> values) { TIM::sum(values); }
+void sum_across_PEs(amrex::Vector<amrex::Real> &values) { TIM::sum(values); }
 
-void max_across_PEs(const std::span<amrex::Real> values) { TIM::max(values); }
+void max_across_PEs(amrex::Vector<amrex::Real> &values) { TIM::max(values); }
 
 } // namespace MOM

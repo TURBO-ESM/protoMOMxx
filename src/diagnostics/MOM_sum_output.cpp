@@ -10,11 +10,12 @@
 #include <cstdint>
 #include <filesystem>
 #include <iostream>
-#include <span>
 
+#include <AMReX_FArrayBox.H>
 #include <AMReX_Gpu.H>
 #include <AMReX_GpuContainers.H>
 #include <AMReX_MFIter.H>
+#include <AMReX_MultiFab.H>
 
 #include "MOM_fortran_format.hpp"
 #include "MOM_logger.hpp"
@@ -36,62 +37,58 @@ std::string sp(const int n) { return std::string(n, ' '); }
 
 /// @brief Collect the bottom depths and the ocean areas of the whole domain,
 /// sort them, and build the depth list from them. MOM6's create_depth_list.
-/// @param domain The domain, for its global extents.
+/// @param domain The domain, for its global extents and decomposition.
 /// @param G The horizontal grid.
 /// @param min_depth_inc The smallest difference between the depths of
 ///        neighboring entries [Z ~> m].
 /// @return The depth list.
 DepthList create_depth_list(const Domain &domain, const Grid &G, const double min_depth_inc) {
-  const int ni_global = domain.ni_global();
-  const int mls = ni_global * domain.nj_global();
+  const int mls = domain.ni_global() * domain.nj_global();
   if (mls < 2) {
     // MOM6's heap sort reads out of bounds for a single point.
     logger::fatal("create_depth_list: the domain has ", mls, " points, and needs at least 2.");
   }
 
-  // The global lists, 1-based as in MOM6, with one extra entry at the end:
-  // Dlist(1:mls+1) and AreaList(1:mls+1). Entry 0 is unused.
-  std::vector<double> Dlist(mls + 2, 0.0);
-  std::vector<double> AreaList(mls + 2, 0.0);
-  {
-    // Each PE fills in its own points on the device, and copies them back.
-    amrex::Gpu::DeviceVector<double> d_Dlist(mls + 2, 0.0);
-    amrex::Gpu::DeviceVector<double> d_AreaList(mls + 2, 0.0);
-    double *const Dl = d_Dlist.data();
-    double *const Al = d_AreaList.data();
-    // Global indices that start the global domain at 1 (Fortran convention).
-    const amrex::Box domain_box = G.bathyT().boxArray().minimalBox();
-    const amrex::IntVect lo = domain_box.smallEnd();
-    for (amrex::MFIter mfi(G.bathyT()); mfi.isValid(); ++mfi) {
-      const amrex::Box bx = mfi.validbox();
-      const amrex::Array4<const amrex::Real> bathyT = mom_const_array(G.bathyT(), mfi);
-      const amrex::Array4<const amrex::Real> mask2dT = mom_const_array(G.mask2dT(), mfi);
-      const amrex::Array4<const amrex::Real> areaT = mom_const_array(G.areaT(), mfi);
-      const int ilo = lo[0], jlo = lo[1];
-      amrex::ParallelFor(bx, [=] AMREX_GPU_DEVICE(int i, int j, int) {
-        const int i_global = i - ilo + 1;
-        const int j_global = j - jlo + 1;
-        const int list_pos = (j_global - 1) * ni_global + i_global;
-        Dl[list_pos] = bathyT(i, j, 0) + Z_ref;
-        Al[list_pos] = mask2dT(i, j, 0) * areaT(i, j, 0);
-      });
-    }
-    amrex::Gpu::copyAsync(amrex::Gpu::deviceToHost, d_Dlist.begin(), d_Dlist.end(), Dlist.begin());
-    amrex::Gpu::copyAsync(amrex::Gpu::deviceToHost, d_AreaList.begin(), d_AreaList.end(),
-                          AreaList.begin());
-    amrex::Gpu::streamSynchronize();
+  // The bottom depths (component 0) and the ocean areas (component 1) at
+  // h points, on each PE's own boxes.
+  amrex::MultiFab local =
+      domain.make_h_field({.nk = 1, .ncomp = 2, .nghost_i = 0, .nghost_j = 0});
+  for (amrex::MFIter mfi(local); mfi.isValid(); ++mfi) {
+    const amrex::Array4<amrex::Real> out = mom_array(local, mfi);
+    const amrex::Array4<const amrex::Real> bathyT = mom_const_array(G.bathyT(), mfi);
+    const amrex::Array4<const amrex::Real> mask2dT = mom_const_array(G.mask2dT(), mfi);
+    const amrex::Array4<const amrex::Real> areaT = mom_const_array(G.areaT(), mfi);
+    amrex::ParallelFor(mfi.validbox(), [=] AMREX_GPU_DEVICE(int i, int j, int) {
+      out(i, j, 0, 0) = bathyT(i, j, 0) + Z_ref;
+      out(i, j, 0, 1) = mask2dT(i, j, 0) * areaT(i, j, 0);
+    });
   }
 
-  // These sums reproduce across PEs because each entry is nonzero on only
-  // one PE.
-  sum_across_PEs(std::span<double>(Dlist).subspan(1));
-  sum_across_PEs(std::span<double>(AreaList).subspan(1));
+  // Gather the whole domain onto every PE, which MOM6 does by summing lists
+  // that are nonzero on one PE each. A copy needs no arithmetic, so it
+  // reproduces across PE counts and layouts by construction. The pinned
+  // arena lets copyTo's device kernels write the FAB and the host read it.
+  //
+  // The FAB stores i fastest, then j, so its point n (from 0) is MOM6's list
+  // position (j-1)*niglobal + i, minus one.
+  const amrex::Box domain_box = domain.box_array(1).minimalBox();
+  AMREX_ALWAYS_ASSERT(domain_box.numPts() == mls);
+  amrex::FArrayBox lists(domain_box, 2, amrex::The_Pinned_Arena());
+  local.copyTo(lists);
+
+  // MOM6's Dlist(n) and AreaList(n), 1-based. MOM6 allocates one more entry,
+  // n = mls+1, which it never reads.
+  const double *const D = lists.dataPtr(0);
+  const double *const A = lists.dataPtr(1);
+  const auto Dlist = [D](const int n) { return D[n - 1]; };
+  const auto AreaList = [A](const int n) { return A[n - 1]; };
 
   // A heap sort of the indices of the entries by depth, shallowest last.
   // Ported as is from MOM6, since the order of equal depths changes the
-  // order of the area sums below.
-  std::vector<int> indx2(mls + 2);
-  for (int j = 1; j <= mls + 1; ++j) indx2[j] = j;
+  // order of the area sums below. The sort only reads indx2(1:mls); MOM6
+  // also initializes indx2(mls+1).
+  std::vector<int> indx2(mls + 1);
+  for (int j = 1; j <= mls; ++j) indx2[j] = j;
   int k = mls / 2 + 1;
   int ir = mls;
   while (true) {
@@ -100,10 +97,10 @@ DepthList create_depth_list(const Domain &domain, const Grid &G, const double mi
     if (k > 1) {
       k = k - 1;
       indxt = indx2[k];
-      Dnow = Dlist[indxt];
+      Dnow = Dlist(indxt);
     } else {
       indxt = indx2[ir];
-      Dnow = Dlist[indxt];
+      Dnow = Dlist(indxt);
       indx2[ir] = indx2[1];
       ir = ir - 1;
       if (ir == 1) {
@@ -114,8 +111,8 @@ DepthList create_depth_list(const Domain &domain, const Grid &G, const double mi
     int i = k;
     int j = k * 2;
     while (j <= ir) {
-      if (j < ir && Dlist[indx2[j]] < Dlist[indx2[j + 1]]) j = j + 1;
-      if (Dnow < Dlist[indx2[j]]) {
+      if (j < ir && Dlist(indx2[j]) < Dlist(indx2[j + 1])) j = j + 1;
+      if (Dnow < Dlist(indx2[j])) {
         indx2[i] = indx2[j];
         i = j;
         j = j + i;
@@ -128,12 +125,12 @@ DepthList create_depth_list(const Domain &domain, const Grid &G, const double mi
 
   // Count the entries: the deepest and the shallowest depths, and the depths
   // that are more than min_depth_inc shallower than the last one counted.
-  double D_list_prev = Dlist[indx2[mls]];
+  double D_list_prev = Dlist(indx2[mls]);
   int list_size = 2;
   for (int kk = mls - 1; kk >= 1; --kk) {
-    if (Dlist[indx2[kk]] < D_list_prev - min_depth_inc) {
+    if (Dlist(indx2[kk]) < D_list_prev - min_depth_inc) {
       list_size = list_size + 1;
-      D_list_prev = Dlist[indx2[kk]];
+      D_list_prev = Dlist(indx2[kk]);
     }
   }
 
@@ -144,30 +141,30 @@ DepthList create_depth_list(const Domain &domain, const Grid &G, const double mi
 
   double vol = 0.0;
   double area = 0.0;
-  double Dprev = Dlist[indx2[mls]];
+  double Dprev = Dlist(indx2[mls]);
   D_list_prev = Dprev;
 
   int kl = 0;
   for (int kk = mls; kk >= 1; --kk) {
     const int i = indx2[kk];
-    vol = vol + area * (Dprev - Dlist[i]);
-    area = area + AreaList[i];
+    vol = vol + area * (Dprev - Dlist(i));
+    area = area + AreaList(i);
 
     bool add_to_list = false;
     if ((kl == 0) || (kk == 1)) {
       add_to_list = true;
-    } else if (Dlist[indx2[kk - 1]] < D_list_prev - min_depth_inc) {
+    } else if (Dlist(indx2[kk - 1]) < D_list_prev - min_depth_inc) {
       add_to_list = true;
-      D_list_prev = Dlist[indx2[kk - 1]];
+      D_list_prev = Dlist(indx2[kk - 1]);
     }
 
     if (add_to_list) {
       kl = kl + 1;
-      depth[kl] = Dlist[i];
+      depth[kl] = Dlist(i);
       area_l[kl] = area;
       vol_below[kl] = vol;
     }
-    Dprev = Dlist[i];
+    Dprev = Dlist(i);
   }
 
   while (kl + 1 < listsize) {
@@ -608,7 +605,7 @@ std::optional<EnergyStats> SumOutput::write_energy(const amrex::MultiFab &u,
   EFP_sum_across_PEs(fresh_water_in_EFP_);
 
   // Calculate the maximum CFL numbers.
-  std::array<double, 2> max_CFL{0.0, 0.0};
+  amrex::Vector<amrex::Real> max_CFL{0.0, 0.0};
   for (amrex::MFIter mfi(tmp1); mfi.isValid(); ++mfi) {
     // The cells of the box, and its u and v faces as in MOM6's loops,
     // I = Isq..Ieq and J = Jsq..Jeq.
@@ -736,7 +733,7 @@ std::optional<EnergyStats> SumOutput::write_energy(const amrex::MultiFab &u,
   stats.mass_tot = mass_tot;
   stats.mass_chg = mass_chg;
   stats.mass_anom = mass_anom;
-  stats.max_CFL = max_CFL;
+  stats.max_CFL = {max_CFL[0], max_CFL[1]};
   stats.En_mass = En_mass;
 
   ntrunc = 0;

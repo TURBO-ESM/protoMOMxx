@@ -174,12 +174,12 @@ TEST(ComsTest, SumAndMaxAcrossPEs) {
   EXPECT_EQ(one, MOM::num_PEs());
 
   // Each PE has a different value; the maximum is the root's or another's.
-  std::vector<double> values{1.0, MOM::is_root_pe() ? 5.0 : 2.0};
+  amrex::Vector<amrex::Real> values{1.0, MOM::is_root_pe() ? 5.0 : 2.0};
   MOM::max_across_PEs(values);
   EXPECT_EQ(values[0], 1.0);
   EXPECT_EQ(values[1], 5.0);
 
-  std::vector<double> sums{0.25, 1.0};
+  amrex::Vector<amrex::Real> sums{0.25, 1.0};
   MOM::sum_across_PEs(sums);
   EXPECT_EQ(sums[0], 0.25 * MOM::num_PEs());
   EXPECT_EQ(sums[1], 1.0 * MOM::num_PEs());

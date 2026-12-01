@@ -10,7 +10,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <limits>
-#include <span>
 #include <type_traits>
 
 #include <AMReX_Gpu.H>
@@ -359,9 +358,9 @@ double EFP_to_real(const EFP &efp) {
 void EFP_sum_across_PEs(EFP &efp) {
   const Long prec_error = prec_error_for_PEs();
 
-  std::array<Long, efp_digits> ints{};
+  amrex::Vector<Long> ints(efp_digits);
   for (int n = 0; n < efp_digits; ++n) ints[n] = efp.digits()[n];
-  sum_across_PEs(std::span<Long>(ints));
+  sum_across_PEs(ints);
 
   Digits v{};
   for (int n = 0; n < efp_digits; ++n) v[n] = ints[n];
@@ -413,11 +412,11 @@ ReproducingSum reproducing_sum(const amrex::MultiFab &mf) {
   if (flags.overflow) logger::fatal("Overflow in reproducing_sum(_3d).");
 
   // One collective sum for all the layers.
-  std::vector<Long> buffer(static_cast<std::size_t>(nk) * efp_digits);
+  amrex::Vector<Long> buffer(nk * efp_digits);
   for (int k = 0; k < nk; ++k) {
     for (int n = 0; n < efp_digits; ++n) buffer[k * efp_digits + n] = ints_sums[k][n];
   }
-  sum_across_PEs(std::span<Long>(buffer));
+  sum_across_PEs(buffer);
   for (int k = 0; k < nk; ++k) {
     for (int n = 0; n < efp_digits; ++n) ints_sums[k][n] = buffer[k * efp_digits + n];
   }
