@@ -8,7 +8,8 @@
 
 namespace MOM {
 
-Model::Model(RuntimeParams &params)
+Model::Model(RuntimeParams &params, const std::string &output_directory, const Time time_init,
+             const Calendar calendar)
   : config_(read_config_switches(params)),
     domain_(make_domain(params)),
     grid_(make_grid(domain_, params)),
@@ -18,10 +19,29 @@ Model::Model(RuntimeParams &params)
 
   initialize_dynamics(params);
 
+  // defer: the rest of initialize_MOM between the dynamics and the sum
+  //        output (diagnostics, tracers, restarts, ...).
+  nstep_tot_ = 0;
+  sum_output_.emplace(domain_, grid_, vgrid_, params, output_directory, time_init, calendar);
+
   logger::note("MOM core initialization complete.");
 }
 
-void Model::step(const MechForcing &forces, const amrex::Real time_interval) {
+void Model::finish_initialization(const Time time) {
+  // defer: writing the initial conditions (save_restart with write_ic), with
+  //        the restart files.
+  (void)sum_output_->write_energy(state_.u, state_.v, state_.h, time, 0, ntrunc_);
+}
+
+bool Model::state_is_synchronized() const {
+  // defer: MOM6 compares the time since the last tracer advection and the
+  //        last thermodynamic update with 0. Neither cadence is implemented
+  //        yet, so each call to step ends synchronized.
+  return true;
+}
+
+void Model::step(const MechForcing &forces, const Time time_start,
+                 const amrex::Real time_interval) {
 
   // defer: the parts of step_MOM around the dynamics: the DEBUG checksums, the
   //        halo update of the forcing, the thermodynamic, tracer advection and
@@ -34,7 +54,17 @@ void Model::step(const MechForcing &forces, const amrex::Real time_interval) {
   }
   const amrex::Real dt = time_interval / amrex::Real(n_max);
 
+  // The time since time_start at the end of the current step [T ~> s].
+  amrex::Real rel_time = 0.0;
+  // The model time at the end of the current step.
+  Time time_local = time_start;
+
   for (int n = 1; n <= n_max; ++n) {
+    rel_time = rel_time + dt;
+    // defer: MOM6 also sets CS%Time to the middle of the step, for the
+    //        diagnostics.
+    time_local = time_start + real_to_time(rel_time);
+
     if (config_.split && config_.use_alt_split) {
       // defer: step_MOM_dyn_split_RK2b
       logger::fatal("step: The split RK2b time stepping (SPLIT_RK2B = True) "
@@ -49,6 +79,18 @@ void Model::step(const MechForcing &forces, const amrex::Real time_interval) {
       logger::fatal("step: The unsplit RK3 time stepping (USE_RK2 = False) "
                     "is not implemented yet.");
     }
+
+    // MOM6 counts the calls to step_MOM instead when COUNT_CALLS is set by
+    // a coupled driver; the solo driver counts the dynamics steps.
+    nstep_tot_ = nstep_tot_ + 1;
+  }
+
+  // defer: accumulate_net_input, which needs the buoyancy forcing and the
+  //        thermodynamic step.
+
+  if (state_is_synchronized()) {
+    (void)sum_output_->write_energy(state_.u, state_.v, state_.h, time_local, nstep_tot_,
+                                    ntrunc_, real_to_time(time_interval));
   }
 }
 

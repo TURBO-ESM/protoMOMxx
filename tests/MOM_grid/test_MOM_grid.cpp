@@ -150,6 +150,8 @@ TEST(Grid, DoubleGyreGridSanity) {
   EXPECT_DOUBLE_EQ(grid.IdxT().max(0), 1.0 / grid.dxT().min(0));
   EXPECT_DOUBLE_EQ(grid.IdyT().max(0), 1.0 / grid.dyT().min(0));
   EXPECT_DOUBLE_EQ(grid.IareaT().max(0), 1.0 / grid.areaT().min(0));
+  EXPECT_DOUBLE_EQ(grid.IdxCu().max(0), 1.0 / grid.dxCu().min(0));
+  EXPECT_DOUBLE_EQ(grid.IdyCv().max(0), 1.0 / grid.dyCv().min(0));
 
   // f = 2 OMEGA sin(lat) increases northward from the southern boundary,
   // where sin(30 degrees N) = 1/2 makes f equal to OMEGA itself.

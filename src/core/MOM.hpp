@@ -3,6 +3,7 @@
 /// @brief Main header for the Modular Ocean Model (MOM) core.
 
 #include <optional>
+#include <string>
 
 #include <AMReX_REAL.H>
 
@@ -13,6 +14,8 @@
 #include "MOM_grid.hpp"
 #include "MOM_porous_barrier.hpp"
 #include "MOM_state.hpp"
+#include "MOM_sum_output.hpp"
+#include "MOM_time_manager.hpp"
 #include "MOM_vertical_grid.hpp"
 
 namespace MOM {
@@ -41,8 +44,17 @@ public:
 
   /// @brief Initialize the model (the analogue of MOM6's initialize_MOM).
   /// @param params Runtime parameters. Injected by the driver.
+  /// @param output_directory The directory the model's output files go in
+  ///        (MOM6's dirs%output_directory).
+  /// @param time_init The start time of the whole simulation (MOM6's
+  ///        Time_init).
+  /// @param calendar The calendar of the run. MOM6 takes it from the time
+  ///        manager's global state.
   /// @pre The infrastructure layer (AMReX) is initialized.
-  explicit Model(RuntimeParams &params);
+  Model(RuntimeParams &params,
+        const std::string &output_directory,
+        Time time_init,
+        Calendar calendar);
 
   // The time stepper refers to the model's own domain, grids and open face
   // fractions. A copy or a move would leave it pointing at the original's.
@@ -51,15 +63,26 @@ public:
   Model(Model &&) = delete;
   Model &operator=(Model &&) = delete;
 
+  /// @brief Finish the initialization once the forcing is set, and write the
+  /// integrated diagnostics of the initial state (the analogue of MOM6's
+  /// finish_MOM_initialization).
+  /// @param time The model time.
+  /// @throws logger::FatalError if the initial state fails the energy checks
+  ///         of SumOutput::write_energy.
+  void finish_initialization(Time time);
+
   /// @brief Advance the model over a time interval (the analogue of MOM6's
   /// step_MOM). As in MOM6, the interval is split into equal dynamics steps
   /// no longer than DT, and each step dispatches on the time stepping scheme.
+  /// At the end, the integrated diagnostics are written when they are due.
   /// The force terms of the unsplit RK2 step are stubs for now, so a state at
   /// rest stays at rest.
   /// @param forces The mechanical forcing over the interval.
+  /// @param time_start The model time at the start of the interval.
   /// @param time_interval The time interval covered by this call [T ~> s].
-  /// @throws logger::FatalError for currently unsupported schemes.
-  void step(const MechForcing &forces, amrex::Real time_interval);
+  /// @throws logger::FatalError for currently unsupported schemes, and when
+  ///         the state fails the energy checks of SumOutput::write_energy.
+  void step(const MechForcing &forces, Time time_start, amrex::Real time_interval);
 
   /// @brief Read-only access to the model configuration switches.
   /// @return Const reference to the model configuration switches.
@@ -110,6 +133,27 @@ private:
   /// USE_RK2 is true. It refers to domain_, grid_, vgrid_ and pbv_, which are
   /// declared before it so that they outlive it.
   std::optional<DynUnsplitRK2> dyn_unsplit_RK2_;
+
+  /// @brief The number of velocity truncations since the last write of the
+  /// integrated diagnostics (MOM6's CS%ntrunc).
+  /// defer: MOM6's vertvisc counts the truncations. The vertical friction
+  ///        is a stub, so this stays 0.
+  int ntrunc_ = 0;
+
+  /// @brief The total number of dynamics steps taken (MOM6's CS%nstep_tot).
+  int nstep_tot_ = 0;
+
+  /// @brief The integrated diagnostics (the energy file). Set at the end of
+  /// the constructor, as MOM6 sets them up at the end of initialize_MOM. It
+  /// refers to domain_, grid_ and vgrid_, which are declared before it so
+  /// that they outlive it.
+  std::optional<SumOutput> sum_output_;
+
+  /// @brief Whether all phases of the update are at the same time (MOM6's
+  /// MOM_state_is_synchronized). The integrated diagnostics are written
+  /// only then.
+  /// @return True if the state is synchronized.
+  bool state_is_synchronized() const;
 
   /// @brief Read the scalar configuration switches into a Config object.
   static Config read_config_switches(RuntimeParams &params);

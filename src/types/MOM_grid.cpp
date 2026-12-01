@@ -38,6 +38,7 @@ Grid::Grid(GridFields &&fields)
   check_created(fields_.areaCu, "areaCu");
   check_created(fields_.mask2dCu, "mask2dCu");
   check_created(fields_.dy_Cu, "dy_Cu");
+  check_created(fields_.IdxCu, "IdxCu");
 
   check_created(fields_.geoLatCv, "geoLatCv");
   check_created(fields_.geoLonCv, "geoLonCv");
@@ -46,6 +47,7 @@ Grid::Grid(GridFields &&fields)
   check_created(fields_.areaCv, "areaCv");
   check_created(fields_.mask2dCv, "mask2dCv");
   check_created(fields_.dx_Cv, "dx_Cv");
+  check_created(fields_.IdyCv, "IdyCv");
 
   check_created(fields_.geoLatBu, "geoLatBu");
   check_created(fields_.geoLonBu, "geoLonBu");

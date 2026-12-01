@@ -354,6 +354,33 @@ void set_derived_metrics(const Domain &domain, GridFields &fields) {
       IareaT(i, j, 0) = Adcroft_reciprocal(areaT(i, j, 0));
     });
   }
+
+  fields.IdxCu = domain.make_u_field({.nk = 1});
+  fields.IdyCv = domain.make_v_field({.nk = 1});
+
+  for (amrex::MFIter mfi(fields.dxCu); mfi.isValid(); ++mfi) {
+    const amrex::Box bx = mom_box(mfi.growntilebox());
+    const amrex::Array4<amrex::Real> dxCu = mom_array(fields.dxCu, mfi);
+    const amrex::Array4<amrex::Real> dyCu = mom_array(fields.dyCu, mfi);
+    const amrex::Array4<amrex::Real> IdxCu = mom_array(fields.IdxCu, mfi);
+    amrex::ParallelFor(bx, [=] AMREX_GPU_DEVICE(int i, int j, int) {
+      if (dxCu(i, j, 0) < 0.0) dxCu(i, j, 0) = 0.0;
+      if (dyCu(i, j, 0) < 0.0) dyCu(i, j, 0) = 0.0;
+      IdxCu(i, j, 0) = Adcroft_reciprocal(dxCu(i, j, 0));
+    });
+  }
+
+  for (amrex::MFIter mfi(fields.dyCv); mfi.isValid(); ++mfi) {
+    const amrex::Box bx = mom_box(mfi.growntilebox());
+    const amrex::Array4<amrex::Real> dxCv = mom_array(fields.dxCv, mfi);
+    const amrex::Array4<amrex::Real> dyCv = mom_array(fields.dyCv, mfi);
+    const amrex::Array4<amrex::Real> IdyCv = mom_array(fields.IdyCv, mfi);
+    amrex::ParallelFor(bx, [=] AMREX_GPU_DEVICE(int i, int j, int) {
+      if (dxCv(i, j, 0) < 0.0) dxCv(i, j, 0) = 0.0;
+      if (dyCv(i, j, 0) < 0.0) dyCv(i, j, 0) = 0.0;
+      IdyCv(i, j, 0) = Adcroft_reciprocal(dyCv(i, j, 0));
+    });
+  }
 }
 
 void initialize_masks(const Domain &domain, GridFields &fields,

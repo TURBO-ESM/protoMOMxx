@@ -86,7 +86,7 @@ Grid make_grid(const Domain &domain, RuntimeParams &params) {
 
   set_derived_metrics(domain, fields);
   // defer: the other reciprocals of MOM6's set_derived_metrics and
-  //        initialize_masks (IdxCu, IdyCu, IareaCu, IareaBu, ...), until
+  //        initialize_masks (IdyCu, IdxCv, IareaCu, IareaBu, ...), until
   //        their first users.
 
   return Grid(std::move(fields));

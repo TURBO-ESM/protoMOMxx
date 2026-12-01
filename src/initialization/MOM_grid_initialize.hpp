@@ -57,12 +57,12 @@ void initialize_masks(const Domain &domain, GridFields &fields,
 void set_masks(const Domain &domain, GridFields &fields,
                amrex::Real mask_depth);
 
-/// @brief Compute 1/dxT, 1/dyT and 1/areaT, with 0 where the spacing or area
-/// is 0, over the grown boxes (halos included). Negative dxT and dyT are set
-/// to 0 first, as in MOM6.
+/// @brief Compute 1/dxT, 1/dyT, 1/areaT, 1/dxCu and 1/dyCv, with 0 where
+/// the spacing or area is 0, over the grown boxes (halos included). Negative
+/// spacings at h, u and v points are set to 0 first, as in MOM6.
 /// @param domain The computational domain the fields are created on.
-/// @param fields The grid fields. Requires dxT, dyT and areaT; creates IdxT,
-///        IdyT and IareaT.
+/// @param fields The grid fields. Requires dxT, dyT, areaT, dxCu, dyCu,
+///        dxCv and dyCv; creates IdxT, IdyT, IareaT, IdxCu and IdyCv.
 void set_derived_metrics(const Domain &domain, GridFields &fields);
 
 } // namespace MOM

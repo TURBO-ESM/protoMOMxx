@@ -109,6 +109,10 @@ public:
   /// @return The u-face open length field.
   const amrex::MultiFab &dy_Cu() const { return fields_.dy_Cu; }
 
+  /// @brief 1/dxCu, or 0 where dxCu is 0 [L-1 ~> m-1].
+  /// @return The u-point inverse zonal grid spacing.
+  const amrex::MultiFab &IdxCu() const { return fields_.IdxCu; }
+
   /// @brief The geographic latitude at v points [degrees_N].
   /// @return The v-point latitude field.
   const amrex::MultiFab &geoLatCv() const { return fields_.geoLatCv; }
@@ -136,6 +140,10 @@ public:
   /// @brief The open length of the v faces: dxCv, or 0 at land faces [L ~> m].
   /// @return The v-face open length field.
   const amrex::MultiFab &dx_Cv() const { return fields_.dx_Cv; }
+
+  /// @brief 1/dyCv, or 0 where dyCv is 0 [L-1 ~> m-1].
+  /// @return The v-point inverse meridional grid spacing.
+  const amrex::MultiFab &IdyCv() const { return fields_.IdyCv; }
 
   /// @brief The geographic latitude at q (corner) points [degrees_N].
   /// @return The q-point latitude field.

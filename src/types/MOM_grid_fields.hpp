@@ -47,6 +47,7 @@ struct GridFields {
                              ///< u points [nondim].
   amrex::MultiFab dy_Cu;     ///< The open length of the u faces: dyCu, or 0 at
                              ///< land faces [L ~> m].
+  amrex::MultiFab IdxCu;     ///< 1/dxCu, or 0 where dxCu is 0 [L-1 ~> m-1].
 
   amrex::MultiFab geoLatCv;  ///< The geographic latitude at v points [degrees_N].
   amrex::MultiFab geoLonCv;  ///< The geographic longitude at v points [degrees_E].
@@ -57,6 +58,7 @@ struct GridFields {
                              ///< v points [nondim].
   amrex::MultiFab dx_Cv;     ///< The open length of the v faces: dxCv, or 0 at
                              ///< land faces [L ~> m].
+  amrex::MultiFab IdyCv;     ///< 1/dyCv, or 0 where dyCv is 0 [L-1 ~> m-1].
 
   amrex::MultiFab geoLatBu;  ///< The geographic latitude at q points [degrees_N].
   amrex::MultiFab geoLonBu;  ///< The geographic longitude at q points [degrees_E].
