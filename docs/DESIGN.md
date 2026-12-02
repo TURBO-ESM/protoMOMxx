@@ -227,8 +227,10 @@ The reproducing sum is *not* an FMS service. MOM6 implements it itself
 (`src/framework/MOM_coms.F90`, the extended-fixed-point algorithm of Hallberg &
 Adcroft 2014), using only plain integer reductions and a broadcast from the
 infra layer, which TIM supplies (`config_src/infra/TIM/MOM_coms_infra.F90`).
-protoMOMxx can port the algorithm directly, or use a library that implements
-it.
+protoMOMxx ports the algorithm directly (`src/framework/MOM_coms`), so its sums
+match MOM6's bit for bit, and takes the integer sums across PEs from
+`config_src/infra/MOM_coms_infra`, over TIM (`TIM::sum`). Only the reproducing
+version exists so far.
 
 **Parity harness:** Fortran MOM6 is assumed to exist indefinitely. Running the
 same configuration side by side (same `MOM_input`, comparable
@@ -579,8 +581,10 @@ plausibly come from TIM, AMReX, or protoMOMxx. The division:
   (`TIM::Domain`, `TIM::Stagger`), time and calendar (`TIM::Time`,
   `TIM::Duration`, `TIM::Date`, `TIM::Calendar`), parallel netCDF I/O and
   diagnostics (both planned, no C++ code yet), checksums (`TIM::checksum`),
-  and, once the §5 reproducing-sum service is
-  built, the plain reductions beneath it. TIM's C++ layer is object-based and
+  and the plain reductions beneath the §5 reproducing sum (`TIM::npes`,
+  `TIM::pe`, `TIM::root_pe`, `TIM::sum`, `TIM::max`, wrapped by
+  `config_src/infra/MOM_coms_infra` as MOM6's `MOM_coms_infra` wraps FMS's
+  `mpp_mod`). TIM's C++ layer is object-based and
   singleton-free by design (communicators and calendars are passed explicitly),
   so it satisfies §8.
 - **Owned by protoMOMxx:** the runtime parameter system and its
@@ -661,7 +665,8 @@ this document in the same PR.
 
 Each source directory is one CMake library, and the dependency graph has no
 cycles: `config_src/infra` (over `TIM::tim`) <- `src/framework` <- `src/types`
-<- `src/initialization` <- `src/core` <- the driver. Fortran MOM6 is a single
+<- `src/initialization` <- `src/core` <- the driver, with `src/diagnostics`
+on `src/types` beside `src/initialization`. Fortran MOM6 is a single
 link unit, which hides its directory-level cycles (the core calls
 parameterizations, which use the core's grid and variable types; initialization
 fills containers the core owns). `src/types` is our one addition to MOM6's
