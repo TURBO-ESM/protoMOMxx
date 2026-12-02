@@ -120,7 +120,8 @@ std::array<Real, 2> sum_output_max_CFL(const Box& bxU,
 
     const ReduceTuple r = reduce_data.value(reduce_op);
     // MOM6 starts the maxima at 0.
-    return {std::max(Real(0.0), amrex::get<0>(r)), std::max(Real(0.0), amrex::get<1>(r))};
+    return {std::max(Real(0.0), amrex::get<0>(r)),
+            std::max(Real(0.0), amrex::get<1>(r))};
 }
 
 } // namespace MOM
