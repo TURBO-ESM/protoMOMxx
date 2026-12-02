@@ -101,20 +101,20 @@ std::array<Real, 2> sum_output_max_CFL(const Box& bxU,
     ReduceData<Real, Real> reduce_data(reduce_op);
     using ReduceTuple = typename decltype(reduce_data)::Type;
 
-    reduce_op.eval(bxU, reduce_data, [=] AMREX_GPU_DEVICE (int I, int j, int k) -> ReduceTuple
+    reduce_op.eval(bxU, reduce_data, [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
     {
-        Real CFL_Iarea = IareaT(I,j,0);
-        if (u(I,j,k) < 0.0) CFL_Iarea = IareaT(I+1,j,0);
-        const Real CFL_trans = std::abs(u(I,j,k) * dt) * (dy_Cu(I,j,0) * CFL_Iarea);
-        const Real CFL_lin = std::abs(u(I,j,k) * dt) * IdxCu(I,j,0);
+        Real CFL_Iarea = IareaT(i,j,0);
+        if (u(i,j,k) < 0.0) CFL_Iarea = IareaT(i+1,j,0);
+        const Real CFL_trans = std::abs(u(i,j,k) * dt) * (dy_Cu(i,j,0) * CFL_Iarea);
+        const Real CFL_lin = std::abs(u(i,j,k) * dt) * IdxCu(i,j,0);
         return {CFL_trans, CFL_lin};
     });
-    reduce_op.eval(bxV, reduce_data, [=] AMREX_GPU_DEVICE (int i, int J, int k) -> ReduceTuple
+    reduce_op.eval(bxV, reduce_data, [=] AMREX_GPU_DEVICE (int i, int j, int k) -> ReduceTuple
     {
-        Real CFL_Iarea = IareaT(i,J,0);
-        if (v(i,J,k) < 0.0) CFL_Iarea = IareaT(i,J+1,0);
-        const Real CFL_trans = std::abs(v(i,J,k) * dt) * (dx_Cv(i,J,0) * CFL_Iarea);
-        const Real CFL_lin = std::abs(v(i,J,k) * dt) * IdyCv(i,J,0);
+        Real CFL_Iarea = IareaT(i,j,0);
+        if (v(i,j,k) < 0.0) CFL_Iarea = IareaT(i,j+1,0);
+        const Real CFL_trans = std::abs(v(i,j,k) * dt) * (dx_Cv(i,j,0) * CFL_Iarea);
+        const Real CFL_lin = std::abs(v(i,j,k) * dt) * IdyCv(i,j,0);
         return {CFL_trans, CFL_lin};
     });
 
