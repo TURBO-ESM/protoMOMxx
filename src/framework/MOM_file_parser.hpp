@@ -158,4 +158,11 @@ private:
   std::unique_ptr<DocFileWriter> doc_; ///< Optional documentation writer
 };
 
+/// @brief The units that a time parameter read in units of TIMEUNIT is
+/// logged in ("seconds", "hours", "days", "years", or e.g. "1.20E+03 sec"),
+/// as MOM6's log_param_time names them.
+/// @param timeunit The length of the time unit [s].
+/// @return The name of the units.
+std::string time_units(double timeunit);
+
 } // namespace MOM

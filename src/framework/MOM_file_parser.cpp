@@ -1,6 +1,8 @@
 #include "MOM_file_parser.hpp"
+#include "MOM_fortran_format.hpp"
 #include "MOM_logger.hpp"
 #include "MOM_string_utils.hpp"
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <stdexcept>
@@ -455,5 +457,14 @@ template void RuntimeParams::get<std::vector<double>>(const std::string &, std::
 template void RuntimeParams::get<std::vector<std::string>>(const std::string &, std::vector<std::string> &,
                                                            const ParamGetOptions &) const;
 /// @endcond
+
+std::string time_units(const double timeunit) {
+  if (std::abs(timeunit - 1.0) < 0.01) return "seconds";
+  if (std::abs(timeunit - 3600.0) < 1.0) return "hours";
+  if (std::abs(timeunit - 86400.0) < 1.0) return "days";
+  if (std::abs(timeunit - 3.1e7) < 1.0e6) return "years";
+  // Fortran's es8.2 format, e.g. "1.20E+03 sec".
+  return fortran_format::es(timeunit, 8, 2) + " sec";
+}
 
 } // namespace MOM

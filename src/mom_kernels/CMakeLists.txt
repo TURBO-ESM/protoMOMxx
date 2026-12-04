@@ -48,6 +48,7 @@ add_library(mom_kernels STATIC
     mom_coriolisadv.cpp
     mom_vert_friction.cpp
     mom_hor_visc.cpp
+    mom_sum_output.cpp
 )
 add_library(protoMOMxx::mom_kernels ALIAS mom_kernels)
 mom_cpp_configure(mom_kernels)
@@ -64,6 +65,7 @@ if(PROTOMOM_MOM_BRIDGE)
         turbotmp_mom_coriolisadv_bridge.cpp
         turbotmp_mom_vert_friction_bridge.cpp
         turbotmp_mom_hor_visc_bridge.cpp
+        turbotmp_mom_sum_output_bridge.cpp
         ${mom_turbotmp_dir}/turbotmp_helper.cpp
     )
     add_library(protoMOMxx::mom_bridge ALIAS mom_bridge)
@@ -99,6 +101,7 @@ if(PROTOMOM_MOM_BRIDGE)
             turbotmp_mom_coriolisadv_bridge.h
             turbotmp_mom_vert_friction_bridge.h
             turbotmp_mom_hor_visc_bridge.h
+            turbotmp_mom_sum_output_bridge.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/protoMOMxx)
     endif()
 endif()
@@ -114,6 +117,8 @@ set(mom_cpp_sources
     turbotmp_mom_vert_friction_bridge.cpp
     mom_hor_visc.cpp
     turbotmp_mom_hor_visc_bridge.cpp
+    mom_sum_output.cpp
+    turbotmp_mom_sum_output_bridge.cpp
     ${mom_turbotmp_dir}/turbotmp_helper.cpp
 )
 
