@@ -13,6 +13,7 @@
 #include "MOM_forcing_type.hpp"
 #include "MOM_grid.hpp"
 #include "MOM_porous_barrier.hpp"
+#include "MOM_set_viscosity.hpp"
 #include "MOM_state.hpp"
 #include "MOM_sum_output.hpp"
 #include "MOM_time_manager.hpp"
@@ -129,15 +130,21 @@ private:
   /// porous barriers.
   PorousBarrier pbv_;
 
+  /// @brief The viscosities and bottom boundary layer properties, which
+  /// set_visc_ creates and sets and the dynamics read (MOM6's visc).
+  ViscFields visc_;
+
+  /// @brief The setup of the vertical viscosities.
+  SetVisc set_visc_;
+
   /// @brief The unsplit RK2 time stepper. Set only when SPLIT is false and
-  /// USE_RK2 is true. It refers to domain_, grid_, vgrid_ and pbv_, which are
-  /// declared before it so that they outlive it.
+  /// USE_RK2 is true. It refers to domain_, grid_, vgrid_, pbv_ and set_visc_.
   std::optional<DynUnsplitRK2> dyn_unsplit_RK2_;
 
   /// @brief The number of velocity truncations since the last write of the
   /// integrated diagnostics (MOM6's CS%ntrunc).
-  /// defer: MOM6's vertvisc counts the truncations. The vertical friction
-  ///        is a stub, so this stays 0.
+  /// defer: MOM6's vertvisc counts the truncations. vertvisc keeps its
+  ///        count local for now (MOM_vert_friction.cpp), so this stays 0.
   int ntrunc_ = 0;
 
   /// @brief The total number of dynamics steps taken (MOM6's CS%nstep_tot).
