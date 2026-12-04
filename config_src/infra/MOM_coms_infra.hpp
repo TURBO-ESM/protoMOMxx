@@ -17,7 +17,8 @@ namespace MOM {
 int num_PEs();
 
 /// @brief Whether this is the root PE, which writes the output files. MOM6's
-/// is_root_pe, which MOM6 keeps in MOM_error_infra.
+/// is_root_pe, which MOM6 defines in MOM_coms_helpers and re-exports from
+/// MOM_error_infra.
 /// @return True on the root PE.
 bool is_root_pe();
 
