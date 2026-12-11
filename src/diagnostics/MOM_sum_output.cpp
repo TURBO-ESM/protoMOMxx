@@ -445,7 +445,7 @@ std::optional<EnergyStats> SumOutput::write_energy(const amrex::MultiFab &u,
   const double Rho0 = GV_.Rho0();
 
   // The work field, over the computational domain only. The per-cell terms
-  // come from the box-level kernels in src/mom_kernels/mom_sum_output, which
+  // come from the box-level kernels in src/mom_kernels/diagnostics/mom_sum_output, which
   // MOM6 also calls through turbotmp_mom_sum_output_bridge. Each kernel
   // forms MOM6's masked area, areaTm = mask2dT * areaT, in place.
   amrex::MultiFab tmp1 = domain_.make_h_field({.nk = nz, .nghost_i = 0, .nghost_j = 0});
