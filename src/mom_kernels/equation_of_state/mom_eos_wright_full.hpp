@@ -150,4 +150,12 @@ void int_spec_vol_dp_wright_full(const Box& bxH0,
                             const Real temp_scale,
                             const Real saln_scale);
 
+///
+/// @brief The parameters in the Wright equation of state using the full range formula, without any
+///        rescaling of temperature or salinity.
+///
+/// @return The parameters a0-a2, b0-b5 and c0-c5
+///
+EOS_Wright_full_coeffs eos_wright_full_coeffs();
+
 } // namespace MOM

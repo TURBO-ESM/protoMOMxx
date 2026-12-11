@@ -104,7 +104,10 @@ NetCDF and AMReX with their Fortran components, so a Fortran compiler must be av
 ## MOM C++ kernels and the MOM6 bridge
 
 `src/mom_kernels/` holds AMReX ports of MOM6 kernels, and the `extern "C"` bridges that MOM6
-calls from its `#ifdef _TIM` branches. Both used to live in TIM. They build as two targets:
+calls from its `#ifdef _TIM` branches. Both used to live in TIM. The kernels are grouped as in
+MOM6's `src/` (`core/`, `equation_of_state/`, `framework/`, `parameterizations/lateral/`,
+`parameterizations/vertical/`); the bridges and their helpers are in `turbotmp/`. They build as
+two targets:
 
 | Target | Contents | Links |
 |---|---|---|

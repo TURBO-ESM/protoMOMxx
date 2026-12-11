@@ -1,14 +1,14 @@
 // SKILLS: 0.3.3
 ///
-/// @file mom_eos_wright_full.cpp
-/// @brief Box-level AMReX kernels for the MOM6 equation of state using the Wright 1997
-///        expressions with full range of data.
+/// @file mom_eos_wright.cpp
+/// @brief Box-level AMReX kernels for the MOM6 equation of state using a poor implementation
+///        (missing parenthesis and bugs) of the reduced range Wright 1997 expressions.
 ///
 #include <AMReX.H>
 #include <AMReX_FArrayBox.H>
 #include <AMReX_Gpu.H>
 
-#include "mom_eos_wright_full.hpp"
+#include "mom_eos_wright.hpp"
 
 using namespace amrex;
 using namespace amrex::literals;
@@ -17,29 +17,29 @@ namespace MOM {
 
 namespace {
 
-/// @name Parameters in the Wright equation of state using the full range formula, which is a fit
-///       to the UNESCO equation of state for the full range: -2 < theta < 40 [degC],
-///       0 < S < 40 [PSU], 0  < p < 1e8 [Pa].
+/// @name Parameters in the Wright equation of state using the reduced range formula, which is a
+///       fit to the UNESCO equation of state for the restricted range: -2 < theta < 30 [degC],
+///       28 < S < 38 [PSU], 0  < p < 5e7 [Pa].
 ///
-///  Note that a0/a1 ~= 2618 [degC] ; a0/a2 ~= -4333 [PSU]
-///            b0/b1 ~= 156 [degC]  ; b0/b4 ~= 974 [PSU]
-///            c0/c1 ~= 216 [degC]  ; c0/c4 ~= -741 [PSU]
+///  Note that a0/a1 ~= 2028 [degC] ; a0/a2 ~= -6343 [PSU]
+///            b0/b1 ~= 165 [degC]  ; b0/b4 ~= 974 [PSU]
+///            c0/c1 ~= 216 [degC]  ; c0/c4 ~= -740 [PSU]
 /// @{
-constexpr Real a0 = 7.133718e-4_rt;  ///< A parameter in the Wright alpha_0 fit [m3 kg-1]
-constexpr Real a1 = 2.724670e-7_rt;  ///< A parameter in the Wright alpha_0 fit [m3 kg-1 degC-1]
-constexpr Real a2 = -1.646582e-7_rt; ///< A parameter in the Wright alpha_0 fit [m3 kg-1 PSU-1]
-constexpr Real b0 = 5.613770e8_rt;   ///< A parameter in the Wright p_0 fit [Pa]
-constexpr Real b1 = 3.600337e6_rt;   ///< A parameter in the Wright p_0 fit [Pa degC-1]
-constexpr Real b2 = -3.727194e4_rt;  ///< A parameter in the Wright p_0 fit [Pa degC-2]
-constexpr Real b3 = 1.660557e2_rt;   ///< A parameter in the Wright p_0 fit [Pa degC-3]
-constexpr Real b4 = 6.844158e5_rt;   ///< A parameter in the Wright p_0 fit [Pa PSU-1]
-constexpr Real b5 = -8.389457e3_rt;  ///< A parameter in the Wright p_0 fit [Pa degC-1 PSU-1]
-constexpr Real c0 = 1.609893e5_rt;   ///< A parameter in the Wright lambda fit [m2 s-2]
-constexpr Real c1 = 8.427815e2_rt;   ///< A parameter in the Wright lambda fit [m2 s-2 degC-1]
-constexpr Real c2 = -6.931554_rt;    ///< A parameter in the Wright lambda fit [m2 s-2 degC-2]
-constexpr Real c3 = 3.869318e-2_rt;  ///< A parameter in the Wright lambda fit [m2 s-2 degC-3]
-constexpr Real c4 = -1.664201e2_rt;  ///< A parameter in the Wright lambda fit [m2 s-2 PSU-1]
-constexpr Real c5 = -2.765195_rt;    ///< A parameter in the Wright lambda fit [m2 s-2 degC-1 PSU-1]
+constexpr Real a0 = 7.057924e-4_rt;  ///< A parameter in the Wright alpha_0 fit [m3 kg-1]
+constexpr Real a1 = 3.480336e-7_rt;  ///< A parameter in the Wright alpha_0 fit [m3 kg-1 degC-1]
+constexpr Real a2 = -1.112733e-7_rt; ///< A parameter in the Wright alpha_0 fit [m3 kg-1 PSU-1]
+constexpr Real b0 = 5.790749e8_rt;   ///< A parameter in the Wright p_0 fit [Pa]
+constexpr Real b1 = 3.516535e6_rt;   ///< A parameter in the Wright p_0 fit [Pa degC-1]
+constexpr Real b2 = -4.002714e4_rt;  ///< A parameter in the Wright p_0 fit [Pa degC-2]
+constexpr Real b3 = 2.084372e2_rt;   ///< A parameter in the Wright p_0 fit [Pa degC-3]
+constexpr Real b4 = 5.944068e5_rt;   ///< A parameter in the Wright p_0 fit [Pa PSU-1]
+constexpr Real b5 = -9.643486e3_rt;  ///< A parameter in the Wright p_0 fit [Pa degC-1 PSU-1]
+constexpr Real c0 = 1.704853e5_rt;   ///< A parameter in the Wright lambda fit [m2 s-2]
+constexpr Real c1 = 7.904722e2_rt;   ///< A parameter in the Wright lambda fit [m2 s-2 degC-1]
+constexpr Real c2 = -7.984422_rt;    ///< A parameter in the Wright lambda fit [m2 s-2 degC-2]
+constexpr Real c3 = 5.140652e-2_rt;  ///< A parameter in the Wright lambda fit [m2 s-2 degC-3]
+constexpr Real c4 = -2.302158e2_rt;  ///< A parameter in the Wright lambda fit [m2 s-2 PSU-1]
+constexpr Real c5 = -3.079464_rt;    ///< A parameter in the Wright lambda fit [m2 s-2 degC-1 PSU-1]
 /// @}
 
 } // namespace
@@ -71,7 +71,7 @@ constexpr Real c5 = -2.765195_rt;    ///< A parameter in the Wright lambda fit [
 /// @param dz_neglect   A miniscule thickness change [Z ~> m]
 ///
 template <bool do_massWeight, bool top_massWeight>
-void int_density_dz_wright_full_intx(const Box& bx,
+void int_density_dz_wright_intx(const Box& bx,
                                 Array4<const Real> const& e,
                                 Array4<const Real> const& z0pres,
                                 Array4<const Real> const& al0_2d,
@@ -162,12 +162,12 @@ void int_density_dz_wright_full_intx(const Box& bx,
                             (wt_R * (0.5_rt*(e(i+1,j,k)+e(i+1,j,k+1)) - z0pres(i+1,j,0))));
 
             I_al0 = 1.0_rt / al0;
-            I_Lzz = 1.0_rt / ((p0 + p_ave) + lambda * I_al0);
-            eps = 0.5_rt*(GxRho*dz)*I_Lzz; eps2 = eps*eps;
+            I_Lzz = 1.0_rt / (p0 + (lambda * I_al0) + p_ave);
+            eps = 0.5_rt*GxRho*dz*I_Lzz; eps2 = eps*eps;
 
-            intz[m-1] = Pa_to_RL2_T2 * ( (g_Earth*dz) * ((p0 + p_ave)*(I_Lzz*I_al0) - rho_ref_mks) - 2.0_rt*eps *
-                        (I_Rho * (lambda * (I_al0*I_al0))) *
-                        (eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)))) );
+            intz[m-1] = Pa_to_RL2_T2 * ( g_Earth*dz*((p0 + p_ave)*(I_Lzz*I_al0) - rho_ref_mks) - 2.0_rt*eps *
+                        I_Rho * (lambda * (I_al0*I_al0)) * eps2 *
+                        (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2))) );
         }
         /// Use Boole's rule to integrate the values.
         intx_dpa(i,j,k) = C1_90*(7.0_rt*(intz[0]+intz[4]) + 32.0_rt*(intz[1]+intz[3]) + 12.0_rt*intz[2]);
@@ -201,7 +201,7 @@ void int_density_dz_wright_full_intx(const Box& bx,
 /// @param dz_neglect   A miniscule thickness change [Z ~> m]
 ///
 template <bool do_massWeight, bool top_massWeight>
-void int_density_dz_wright_full_inty(const Box& bx,
+void int_density_dz_wright_inty(const Box& bx,
                                 Array4<const Real> const& e,
                                 Array4<const Real> const& z0pres,
                                 Array4<const Real> const& al0_2d,
@@ -292,19 +292,19 @@ void int_density_dz_wright_full_inty(const Box& bx,
                             (wt_R*(0.5_rt*(e(i,j+1,k)+e(i,j+1,k+1))-z0pres(i,j+1,0))));
 
             I_al0 = 1.0_rt / al0;
-            I_Lzz = 1.0_rt / ((p0 + p_ave) + lambda * I_al0);
-            eps = 0.5_rt*(GxRho*dz)*I_Lzz; eps2 = eps*eps;
+            I_Lzz = 1.0_rt / (p0 + (lambda * I_al0) + p_ave);
+            eps = 0.5_rt*GxRho*dz*I_Lzz; eps2 = eps*eps;
 
-            intz[m-1] = Pa_to_RL2_T2 * ( (g_Earth*dz) * ((p0 + p_ave)*(I_Lzz*I_al0) - rho_ref_mks) - 2.0_rt*eps *
-                        (I_Rho * (lambda * (I_al0*I_al0))) *
-                        (eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)))) );
+            intz[m-1] = Pa_to_RL2_T2 * ( g_Earth*dz*((p0 + p_ave)*(I_Lzz*I_al0) - rho_ref_mks) - 2.0_rt*eps *
+                        I_Rho * (lambda * (I_al0*I_al0)) * eps2 *
+                        (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2))) );
         }
         /// Use Boole's rule to integrate the values.
         inty_dpa(i,j,k) = C1_90*(7.0_rt*(intz[0]+intz[4]) + 32.0_rt*(intz[1]+intz[3]) + 12.0_rt*intz[2]);
     });
 }
 
-void int_density_dz_wright_full(const Box& bxH0,
+void int_density_dz_wright(const Box& bxH0,
                            const Box& bxU0,
                            const Box& bxV0,
                            const Box& bxHface,
@@ -328,7 +328,7 @@ void int_density_dz_wright_full(const Box& bxH0,
                            const Real saln_scale,
                            Array4<const Real> const& Z_0p)
 {
-    BL_PROFILE("int_density_dz_wright_full");
+    BL_PROFILE("int_density_dz_wright");
 
     /// The first and last layers to work on, the k-range of bxH0
     const int kstart = bxH0.smallEnd(2);
@@ -383,7 +383,7 @@ void int_density_dz_wright_full(const Box& bxH0,
     }
 
     /// The partly rescaled parameters in the Wright equation of state
-    EOS_Wright_full_coeffs cf;
+    EOS_Wright_coeffs cf;
     cf.a0 = a0; cf.b0 = b0; cf.c0 = c0;
     cf.a1s = a1; cf.a2s = a2;
     cf.b1s = b1; cf.b2s = b2; cf.b3s = b3; cf.b4s = b4; cf.b5s = b5;
@@ -411,7 +411,7 @@ void int_density_dz_wright_full(const Box& bxH0,
     if (intz_dpa.p != nullptr) {
         ParallelFor(hface_bx, [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
-            int_density_dz_wright_full_dpa_intz_point(dpa(i,j,k), intz_dpa(i,j,k),
+            int_density_dz_wright_dpa_intz_point(dpa(i,j,k), intz_dpa(i,j,k),
                                                  al0_2d(i,j,k), p0_2d(i,j,k), lambda_2d(i,j,k),
                                                  e(i,j,k), e(i,j,k+1), T(i,j,k), S(i,j,k),
                                                  z0pres(i,j,0), GxRho, g_Earth, I_Rho,
@@ -420,7 +420,7 @@ void int_density_dz_wright_full(const Box& bxH0,
     } else {
         ParallelFor(hface_bx, [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
-            int_density_dz_wright_full_dpa_point(dpa(i,j,k),
+            int_density_dz_wright_dpa_point(dpa(i,j,k),
                                             al0_2d(i,j,k), p0_2d(i,j,k), lambda_2d(i,j,k),
                                             e(i,j,k), e(i,j,k+1), T(i,j,k), S(i,j,k),
                                             z0pres(i,j,0), GxRho, g_Earth, I_Rho,
@@ -430,19 +430,19 @@ void int_density_dz_wright_full(const Box& bxH0,
 
     if (intx_dpa.p != nullptr) {
         if (do_massWeight && top_massWeight) {
-            int_density_dz_wright_full_intx<true, true>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
+            int_density_dz_wright_intx<true, true>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
                                                    bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                    Pa_to_RL2_T2, dz_neglect);
         } else if (do_massWeight) {
-            int_density_dz_wright_full_intx<true, false>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
+            int_density_dz_wright_intx<true, false>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
                                                     bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                     Pa_to_RL2_T2, dz_neglect);
         } else if (top_massWeight) {
-            int_density_dz_wright_full_intx<false, true>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
+            int_density_dz_wright_intx<false, true>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
                                                     bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                     Pa_to_RL2_T2, dz_neglect);
         } else {
-            int_density_dz_wright_full_intx<false, false>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
+            int_density_dz_wright_intx<false, false>(u_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, intx_dpa,
                                                      bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                      Pa_to_RL2_T2, dz_neglect);
         }
@@ -450,19 +450,19 @@ void int_density_dz_wright_full(const Box& bxH0,
 
     if (inty_dpa.p != nullptr) {
         if (do_massWeight && top_massWeight) {
-            int_density_dz_wright_full_inty<true, true>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
+            int_density_dz_wright_inty<true, true>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
                                                    bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                    Pa_to_RL2_T2, dz_neglect);
         } else if (do_massWeight) {
-            int_density_dz_wright_full_inty<true, false>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
+            int_density_dz_wright_inty<true, false>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
                                                     bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                     Pa_to_RL2_T2, dz_neglect);
         } else if (top_massWeight) {
-            int_density_dz_wright_full_inty<false, true>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
+            int_density_dz_wright_inty<false, true>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
                                                     bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                     Pa_to_RL2_T2, dz_neglect);
         } else {
-            int_density_dz_wright_full_inty<false, false>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
+            int_density_dz_wright_inty<false, false>(v_bx, e, z0pres, al0_2d, p0_2d, lambda_2d, dpa, inty_dpa,
                                                      bathyT, SSH, GxRho, g_Earth, I_Rho, rho_ref_mks,
                                                      Pa_to_RL2_T2, dz_neglect);
         }
@@ -490,7 +490,7 @@ void int_density_dz_wright_full(const Box& bxH0,
 /// @param dP_neglect A miniscule pressure change with the same units as p_t [R L2 T-2 ~> Pa]
 ///
 template <bool do_massWeight, bool top_massWeight>
-void int_spec_vol_dp_wright_full_intx(const Box& bx,
+void int_spec_vol_dp_wright_intx(const Box& bx,
                                  Array4<const Real> const& p,
                                  Array4<const Real> const& al0_2d,
                                  Array4<const Real> const& p0_2d,
@@ -517,8 +517,6 @@ void int_spec_vol_dp_wright_full_intx(const Box& bx,
         Real lambda;
         /// The layer average pressure [R L2 T-2 ~> Pa]
         Real p_ave;
-        /// The inverse of p0 plus p_ave [T2 R-1 L-2 ~> Pa-1].
-        Real I_pterm;
         /// A nondimensional ratio and its square [nondim]
         Real eps, eps2;
         /// The pressure change through a layer [R L2 T-2 ~> Pa].
@@ -566,7 +564,7 @@ void int_spec_vol_dp_wright_full_intx(const Box& bx,
             wt_L = 0.25_rt*Real(5-m); wt_R = 1.0_rt-wt_L;
             wtT_L = (wt_L*hWt_LL) + (wt_R*hWt_RL); wtT_R = (wt_L*hWt_LR) + (wt_R*hWt_RR);
 
-            /// T, S, and p are interpolated in the horizontal.  The p interpolation
+            /// T, S and p are interpolated in the horizontal.  The p interpolation
             /// is linear, but for T and S it may be thickness weighted.
             al0 = (wtT_L*al0_2d(i,j,k)) + (wtT_R*al0_2d(i+1,j,k));
             p0 = (wtT_L*p0_2d(i,j,k)) + (wtT_R*p0_2d(i+1,j,k));
@@ -575,9 +573,8 @@ void int_spec_vol_dp_wright_full_intx(const Box& bx,
             dp = (wt_L*(p(i,j,k+1) - p(i,j,k))) + (wt_R*(p(i+1,j,k+1) - p(i+1,j,k)));
             p_ave = 0.5_rt*((wt_L*(p(i,j,k)+p(i,j,k+1))) + (wt_R*(p(i+1,j,k)+p(i+1,j,k+1))));
 
-            I_pterm = 1.0_rt / (p0 + p_ave);
-            eps = 0.5_rt * dp * I_pterm; eps2 = eps*eps;
-            intp[m-1] = ((al0 - spv_ref) + lambda * I_pterm)*dp + 2.0_rt*eps*
+            eps = 0.5_rt * dp / (p0 + p_ave); eps2 = eps*eps;
+            intp[m-1] = (al0 + lambda / (p0 + p_ave) - spv_ref)*dp + 2.0_rt*eps*
                         lambda * eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
         }
         /// Use Boole's rule to integrate the values.
@@ -607,7 +604,7 @@ void int_spec_vol_dp_wright_full_intx(const Box& bx,
 /// @param dP_neglect A miniscule pressure change with the same units as p_t [R L2 T-2 ~> Pa]
 ///
 template <bool do_massWeight, bool top_massWeight>
-void int_spec_vol_dp_wright_full_inty(const Box& bx,
+void int_spec_vol_dp_wright_inty(const Box& bx,
                                  Array4<const Real> const& p,
                                  Array4<const Real> const& al0_2d,
                                  Array4<const Real> const& p0_2d,
@@ -634,8 +631,6 @@ void int_spec_vol_dp_wright_full_inty(const Box& bx,
         Real lambda;
         /// The layer average pressure [R L2 T-2 ~> Pa]
         Real p_ave;
-        /// The inverse of p0 plus p_ave [T2 R-1 L-2 ~> Pa-1].
-        Real I_pterm;
         /// A nondimensional ratio and its square [nondim]
         Real eps, eps2;
         /// The pressure change through a layer [R L2 T-2 ~> Pa].
@@ -683,7 +678,7 @@ void int_spec_vol_dp_wright_full_inty(const Box& bx,
             wt_L = 0.25_rt*Real(5-m); wt_R = 1.0_rt-wt_L;
             wtT_L = (wt_L*hWt_LL) + (wt_R*hWt_RL); wtT_R = (wt_L*hWt_LR) + (wt_R*hWt_RR);
 
-            /// T, S, and p are interpolated in the horizontal.  The p interpolation
+            /// T, S and p are interpolated in the horizontal.  The p interpolation
             /// is linear, but for T and S it may be thickness weighted.
             al0 = (wt_L*al0_2d(i,j,k)) + (wt_R*al0_2d(i,j+1,k));
             p0 = (wt_L*p0_2d(i,j,k)) + (wt_R*p0_2d(i,j+1,k));
@@ -692,9 +687,8 @@ void int_spec_vol_dp_wright_full_inty(const Box& bx,
             dp = (wt_L*(p(i,j,k+1) - p(i,j,k))) + (wt_R*(p(i,j+1,k+1) - p(i,j+1,k)));
             p_ave = 0.5_rt*((wt_L*(p(i,j,k)+p(i,j,k+1))) + (wt_R*(p(i,j+1,k)+p(i,j+1,k+1))));
 
-            I_pterm = 1.0_rt / (p0 + p_ave);
-            eps = 0.5_rt * dp * I_pterm; eps2 = eps*eps;
-            intp[m-1] = ((al0 - spv_ref) + lambda * I_pterm)*dp + 2.0_rt*eps*
+            eps = 0.5_rt * dp / (p0 + p_ave); eps2 = eps*eps;
+            intp[m-1] = (al0 + lambda / (p0 + p_ave) - spv_ref)*dp + 2.0_rt*eps*
                         lambda * eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
         }
         /// Use Boole's rule to integrate the values.
@@ -703,7 +697,7 @@ void int_spec_vol_dp_wright_full_inty(const Box& bx,
     });
 }
 
-void int_spec_vol_dp_wright_full(const Box& bxH0,
+void int_spec_vol_dp_wright(const Box& bxH0,
                             const Box& bxU0,
                             const Box& bxV0,
                             const Box& bxHdza,
@@ -724,7 +718,7 @@ void int_spec_vol_dp_wright_full(const Box& bxH0,
                             const Real temp_scale,
                             const Real saln_scale)
 {
-    BL_PROFILE("int_spec_vol_dp_wright_full");
+    BL_PROFILE("int_spec_vol_dp_wright");
 
     /// The first and last layers to work on, the k-range of bxH0
     const int kstart = bxH0.smallEnd(2);
@@ -761,7 +755,7 @@ void int_spec_vol_dp_wright_full(const Box& bxH0,
     const Real lam_scale = al0_scale * p0_scale;
 
     /// The partly rescaled parameters in the Wright equation of state
-    EOS_Wright_full_coeffs cf;
+    EOS_Wright_coeffs cf;
     cf.a0 = a0; cf.b0 = b0; cf.c0 = c0;
     cf.a1s = a1; cf.a2s = a2;
     cf.b1s = b1; cf.b2s = b2; cf.b3s = b3; cf.b4s = b4; cf.b5s = b5;
@@ -786,11 +780,11 @@ void int_spec_vol_dp_wright_full(const Box& bxH0,
     /// Indicates whether to do mass weighting the sea surface. True if the 2 bit is set
     const bool top_massWeight = (MassWghtInterp & 2) != 0;
 
-    ///  alpha = (lambda + al0*(pressure + p0)) / (pressure + p0)
+    ///  alpha(j) = (lambda + al0*(pressure(j) + p0)) / (pressure(j) + p0)
     if (intp_dza.p != nullptr) {
         ParallelFor(hdza_bx, [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
-            int_spec_vol_dp_wright_full_dza_intp_point(dza(i,j,k), intp_dza(i,j,k),
+            int_spec_vol_dp_wright_dza_intp_point(dza(i,j,k), intp_dza(i,j,k),
                                                   al0_2d(i,j,k), p0_2d(i,j,k), lambda_2d(i,j,k),
                                                   p(i,j,k), p(i,j,k+1), T(i,j,k), S(i,j,k),
                                                   spv_ref, al0_scale, p0_scale, lam_scale, cf);
@@ -798,7 +792,7 @@ void int_spec_vol_dp_wright_full(const Box& bxH0,
     } else {
         ParallelFor(hdza_bx, [=] AMREX_GPU_DEVICE (int i, int j, int k) noexcept
         {
-            int_spec_vol_dp_wright_full_dza_point(dza(i,j,k),
+            int_spec_vol_dp_wright_dza_point(dza(i,j,k),
                                              al0_2d(i,j,k), p0_2d(i,j,k), lambda_2d(i,j,k),
                                              p(i,j,k), p(i,j,k+1), T(i,j,k), S(i,j,k),
                                              spv_ref, al0_scale, p0_scale, lam_scale, cf);
@@ -807,35 +801,45 @@ void int_spec_vol_dp_wright_full(const Box& bxH0,
 
     if (intx_dza.p != nullptr) {
         if (do_massWeight && top_massWeight) {
-            int_spec_vol_dp_wright_full_intx<true, true>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
+            int_spec_vol_dp_wright_intx<true, true>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         } else if (do_massWeight) {
-            int_spec_vol_dp_wright_full_intx<true, false>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
+            int_spec_vol_dp_wright_intx<true, false>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         } else if (top_massWeight) {
-            int_spec_vol_dp_wright_full_intx<false, true>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
+            int_spec_vol_dp_wright_intx<false, true>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         } else {
-            int_spec_vol_dp_wright_full_intx<false, false>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
+            int_spec_vol_dp_wright_intx<false, false>(u_bx, p, al0_2d, p0_2d, lambda_2d, dza, intx_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         }
     }
 
     if (inty_dza.p != nullptr) {
         if (do_massWeight && top_massWeight) {
-            int_spec_vol_dp_wright_full_inty<true, true>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
+            int_spec_vol_dp_wright_inty<true, true>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         } else if (do_massWeight) {
-            int_spec_vol_dp_wright_full_inty<true, false>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
+            int_spec_vol_dp_wright_inty<true, false>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         } else if (top_massWeight) {
-            int_spec_vol_dp_wright_full_inty<false, true>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
+            int_spec_vol_dp_wright_inty<false, true>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         } else {
-            int_spec_vol_dp_wright_full_inty<false, false>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
+            int_spec_vol_dp_wright_inty<false, false>(v_bx, p, al0_2d, p0_2d, lambda_2d, dza, inty_dza,
                                                  bathyP, P_surf, spv_ref, dP_neglect);
         }
     }
+}
+
+EOS_Wright_coeffs eos_wright_coeffs()
+{
+    EOS_Wright_coeffs cf;
+    cf.a0 = a0; cf.b0 = b0; cf.c0 = c0;
+    cf.a1s = a1; cf.a2s = a2;
+    cf.b1s = b1; cf.b2s = b2; cf.b3s = b3; cf.b4s = b4; cf.b5s = b5;
+    cf.c1s = c1; cf.c2s = c2; cf.c3s = c3; cf.c4s = c4; cf.c5s = c5;
+    return cf;
 }
 
 } // namespace MOM

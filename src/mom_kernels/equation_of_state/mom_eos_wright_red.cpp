@@ -838,4 +838,14 @@ void int_spec_vol_dp_wright_red(const Box& bxH0,
     }
 }
 
+EOS_Wright_red_coeffs eos_wright_red_coeffs()
+{
+    EOS_Wright_red_coeffs cf;
+    cf.a0 = a0; cf.b0 = b0; cf.c0 = c0;
+    cf.a1s = a1; cf.a2s = a2;
+    cf.b1s = b1; cf.b2s = b2; cf.b3s = b3; cf.b4s = b4; cf.b5s = b5;
+    cf.c1s = c1; cf.c2s = c2; cf.c3s = c3; cf.c4s = c4; cf.c5s = c5;
+    return cf;
+}
+
 } // namespace MOM

@@ -130,16 +130,12 @@ amrex::FArrayBox CapturedFile::fab_host(const std::string& name) const {
             std::to_string(ndim) + ") for '" + name + "'");
     }
     int shape[3] = {1, 1, 1};
+    int lbs[3]   = {1, 1, 1};
     for (int i = 0; i < ndim; ++i) shape[i] = read_be_i32(bin_, off);
     for (int i = 0; i < ndim; ++i) {
         int lb = read_be_i32(bin_, off);
         int ub = read_be_i32(bin_, off);
-        if (lb != 1) {
-            throw std::runtime_error(
-                "captured_io: fab assumes Fortran lb==1 (got " +
-                std::to_string(lb) + " on dim " + std::to_string(i) +
-                ") for '" + name + "'");
-        }
+        lbs[i] = lb;
         if (ub - lb + 1 != shape[i]) {
             throw std::runtime_error(
                 "captured_io: fab bounds inconsistent with shape on dim " +
@@ -156,15 +152,17 @@ amrex::FArrayBox CapturedFile::fab_host(const std::string& name) const {
             std::to_string(nelem) + ", expected " + std::to_string(expected) +
             ")");
     }
-    amrex::Box sbx(amrex::IntVect(0, 0, 0),
-                   amrex::IntVect(shape[0] - 1, shape[1] - 1, shape[2] - 1));
+    // Position the box at the array's Fortran location (lb-1 .. lb-1+shape-1),
+    // the same convention turbotmp::make_array4 uses in the bridge.
+    const amrex::IntVect lo(lbs[0] - 1, lbs[1] - 1, lbs[2] - 1);
+    amrex::Box sbx(lo, lo + amrex::IntVect(shape[0] - 1, shape[1] - 1, shape[2] - 1));
     amrex::FArrayBox fab(sbx, 1, amrex::The_Pinned_Arena());
     auto arr = fab.array();
     // Fortran column-major in the file: i fastest, then j, then k.
     for (int k = 0; k < shape[2]; ++k)
         for (int j = 0; j < shape[1]; ++j)
             for (int i = 0; i < shape[0]; ++i)
-                arr(i, j, k) = read_be_f64(bin_, off);
+                arr(lo[0] + i, lo[1] + j, lo[2] + k) = read_be_f64(bin_, off);
     return fab;
 }
 
@@ -192,11 +190,6 @@ amrex::FArrayBox CapturedFile::fab_host_1d(const std::string& name) const {
     int shape = read_be_i32(bin_, off);
     int lb = read_be_i32(bin_, off);
     int ub = read_be_i32(bin_, off);
-    if (lb != 1) {
-        throw std::runtime_error(
-            "captured_io: fab_1d assumes Fortran lb==1 (got " +
-            std::to_string(lb) + ") for '" + name + "'");
-    }
     if (ub - lb + 1 != shape) {
         throw std::runtime_error(
             "captured_io: fab_1d bounds inconsistent with shape (lb=" +
@@ -209,10 +202,10 @@ amrex::FArrayBox CapturedFile::fab_host_1d(const std::string& name) const {
             "captured_io: RealArray_t nelem mismatch for '" + name + "' (got " +
             std::to_string(nelem) + ", expected " + std::to_string(shape) + ")");
     }
-    amrex::Box sbx(amrex::IntVect(0, 0, 0), amrex::IntVect(shape - 1, 0, 0));
+    amrex::Box sbx(amrex::IntVect(lb - 1, 0, 0), amrex::IntVect(lb - 1 + shape - 1, 0, 0));
     amrex::FArrayBox fab(sbx, 1, amrex::The_Pinned_Arena());
     auto arr = fab.array();
-    for (int i = 0; i < shape; ++i) arr(i, 0, 0) = read_be_f64(bin_, off);
+    for (int i = 0; i < shape; ++i) arr(lb - 1 + i, 0, 0) = read_be_f64(bin_, off);
     return fab;
 }
 
@@ -238,10 +231,12 @@ amrex::IArrayBox CapturedFile::int_fab_host(const std::string& name) const {
             std::to_string(ndim) + ") for '" + name + "'");
     }
     int shape[3] = {1, 1, 1};
+    int lbs[3]   = {1, 1, 1};
     for (int i = 0; i < ndim; ++i) shape[i] = read_be_i32(bin_, off);
     for (int i = 0; i < ndim; ++i) {
         int lb = read_be_i32(bin_, off);
         int ub = read_be_i32(bin_, off);
+        lbs[i] = lb;
         if (ub - lb + 1 != shape[i]) {
             throw std::runtime_error(
                 "captured_io: int_fab bounds inconsistent with shape on dim " +
@@ -258,15 +253,17 @@ amrex::IArrayBox CapturedFile::int_fab_host(const std::string& name) const {
             std::to_string(nelem) + ", expected " + std::to_string(expected) +
             ")");
     }
-    amrex::Box sbx(amrex::IntVect(0, 0, 0),
-                   amrex::IntVect(shape[0] - 1, shape[1] - 1, shape[2] - 1));
+    // Position the box at the array's Fortran location (lb-1 .. lb-1+shape-1),
+    // the same convention turbotmp::make_int_array4 uses in the bridge.
+    const amrex::IntVect lo(lbs[0] - 1, lbs[1] - 1, lbs[2] - 1);
+    amrex::Box sbx(lo, lo + amrex::IntVect(shape[0] - 1, shape[1] - 1, shape[2] - 1));
     amrex::IArrayBox fab(sbx, 1, amrex::The_Pinned_Arena());
     auto arr = fab.array();
     // Fortran column-major in the file: i fastest, then j, then k.
     for (int k = 0; k < shape[2]; ++k)
         for (int j = 0; j < shape[1]; ++j)
             for (int i = 0; i < shape[0]; ++i)
-                arr(i, j, k) = read_be_i32(bin_, off);
+                arr(lo[0] + i, lo[1] + j, lo[2] + k) = read_be_i32(bin_, off);
     return fab;
 }
 

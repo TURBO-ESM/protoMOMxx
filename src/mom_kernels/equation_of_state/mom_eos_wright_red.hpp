@@ -150,4 +150,12 @@ void int_spec_vol_dp_wright_red(const Box& bxH0,
                             const Real temp_scale,
                             const Real saln_scale);
 
+///
+/// @brief The parameters in the Wright equation of state using the reduced range formula, without any
+///        rescaling of temperature or salinity.
+///
+/// @return The parameters a0-a2, b0-b5 and c0-c5
+///
+EOS_Wright_red_coeffs eos_wright_red_coeffs();
+
 } // namespace MOM

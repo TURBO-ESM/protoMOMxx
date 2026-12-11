@@ -309,3 +309,483 @@ else()
         "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
         "to run it.")
 endif()
+
+# --- mom_eos_linear test ---------------------------------------------------
+add_executable(test_mom_eos_linear
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_eos_linear/test_mom_eos_linear.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_eos_linear/test_mom_eos_linear.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_eos_linear
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_eos_linear
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_eos_linear
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_eos_linear without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_eos_wright test ---------------------------------------------------
+add_executable(test_mom_eos_wright
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_eos_wright/test_mom_eos_wright.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_eos_wright/test_mom_eos_wright.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_eos_wright
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_eos_wright
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_eos_wright
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_eos_wright without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_eos_wright_full test --------------------------------------------------
+add_executable(test_mom_eos_wright_full
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_eos_wright_full/test_mom_eos_wright_full.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_eos_wright_full/test_mom_eos_wright_full.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_eos_wright_full
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_eos_wright_full
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_eos_wright_full
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_eos_wright_full without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_eos_wright_red test --------------------------------------------------
+add_executable(test_mom_eos_wright_red
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_eos_wright_red/test_mom_eos_wright_red.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_eos_wright_red/test_mom_eos_wright_red.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_eos_wright_red
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_eos_wright_red
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_eos_wright_red
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_eos_wright_red without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_density_integrals test --------------------------------------------------
+add_executable(test_mom_density_integrals
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_density_integrals/test_mom_density_integrals.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_density_integrals/test_mom_density_integrals.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_density_integrals
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_density_integrals
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_density_integrals
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_density_integrals without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_pressureforce_mont test --------------------------------------------------
+add_executable(test_mom_pressureforce_mont
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_pressureforce_mont/test_mom_pressureforce_mont.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_pressureforce_mont/test_mom_pressureforce_mont.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_pressureforce_mont
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_pressureforce_mont
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_pressureforce_mont
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_pressureforce_mont without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_tidal_forcing test --------------------------------------------------
+add_executable(test_mom_tidal_forcing
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_tidal_forcing/test_mom_tidal_forcing.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_tidal_forcing/test_mom_tidal_forcing.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_tidal_forcing
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_tidal_forcing
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_tidal_forcing
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_tidal_forcing without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_pressureforce_fv test --------------------------------------------------
+add_executable(test_mom_pressureforce_fv
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_pressureforce_fv/test_mom_pressureforce_fv.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_pressureforce_fv/test_mom_pressureforce_fv.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_pressureforce_fv
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_pressureforce_fv
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_pressureforce_fv
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_pressureforce_fv without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_pressureforce test --------------------------------------------------
+add_executable(test_mom_pressureforce
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_pressureforce/test_mom_pressureforce.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_pressureforce/test_mom_pressureforce.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_pressureforce
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_pressureforce
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_pressureforce
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_pressureforce without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()
+
+# --- mom_set_viscosity test --------------------------------------------------
+add_executable(test_mom_set_viscosity
+    test_mom_main.cpp
+    common/captured_io.cpp
+    common/amrex_assertions.cpp
+    mom_set_viscosity/test_mom_set_viscosity.cpp
+)
+
+# Every source in this target includes AMReX headers. With the CUDA backend
+# those headers use __host__/__device__ qualifiers and CUDA kernel-launch
+# syntax, so nvcc must compile them. CMake won't infer this from .cpp, so we
+# set the language explicitly.
+if(AMReX_GPU_BACKEND STREQUAL "CUDA")
+    set_source_files_properties(
+        test_mom_main.cpp
+        common/captured_io.cpp
+        common/amrex_assertions.cpp
+        mom_set_viscosity/test_mom_set_viscosity.cpp
+        PROPERTIES LANGUAGE CUDA)
+endif()
+
+target_include_directories(test_mom_set_viscosity
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/common
+)
+target_link_libraries(test_mom_set_viscosity
+    PRIVATE
+        mom_kernels
+        GTest::gtest
+)
+
+if(TEST_MOM_DATA_DIR)
+    gtest_discover_tests(test_mom_set_viscosity
+        EXTRA_ARGS --data-dir=${TEST_MOM_DATA_DIR}
+        PROPERTIES LABELS "test_mom"
+        # Discover at test-run time rather than build time. With the CUDA backend
+        # the binary calls amrex::Initialize() which aborts on hosts without a GPU
+        # (e.g. Derecho login nodes), so running it at POST_BUILD would break the
+        # build.
+        DISCOVERY_MODE PRE_TEST
+    )
+else()
+    message(STATUS
+        "TEST_MOM_DATA_DIR is not set: building test_mom_set_viscosity without "
+        "registering it with ctest. Pass -DTEST_MOM_DATA_DIR=/path/to/captured/fixtures "
+        "to run it.")
+endif()

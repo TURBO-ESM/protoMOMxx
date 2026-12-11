@@ -1,9 +1,9 @@
 // SKILLS: 0.3.3
 #pragma once
 ///
-/// @file mom_eos_wright_kernel.hpp
-/// @brief Per-point device primitives for the MOM6 equation of state using a poor implementation
-///        (missing parenthesis and bugs) of the reduced range Wright 1997 expressions.
+/// @file mom_eos_wright_full_kernel.hpp
+/// @brief Per-point device primitives for the MOM6 equation of state using the Wright 1997
+///        expressions with full range of data.
 ///
 #include <AMReX_Gpu.H>
 #include <AMReX_REAL.H>
@@ -11,9 +11,9 @@
 namespace MOM {
 using amrex::Real;
 
-/// @brief The parameters in the Wright equation of state using the reduced range formula,
+/// @brief The parameters in the Wright equation of state using the full range formula,
 ///        partly rescaled by the temperature and salinity scaling factors.
-struct EOS_Wright_coeffs {
+struct EOS_Wright_full_coeffs {
     Real a0;   ///< A parameter in the Wright alpha_0 fit [m3 kg-1]
     Real a1s;  ///< Partly rescaled version of a1 [m3 kg-1 C-1 ~> m3 kg-1 degC-1]
     Real a2s;  ///< Partly rescaled version of a2 [m3 kg-1 S-1 ~> m3 kg-1 PSU-1]
@@ -54,7 +54,7 @@ struct EOS_Wright_coeffs {
 /// @param cf           The partly rescaled parameters in the Wright equation of state
 ///
 AMREX_GPU_DEVICE AMREX_FORCE_INLINE
-void int_density_dz_wright_dpa_point(Real& dpa,
+void int_density_dz_wright_full_dpa_point(Real& dpa,
                                      Real& al0_2d,
                                      Real& p0_2d,
                                      Real& lambda_2d,
@@ -68,7 +68,7 @@ void int_density_dz_wright_dpa_point(Real& dpa,
                                      Real const I_Rho,
                                      Real const rho_ref_mks,
                                      Real const Pa_to_RL2_T2,
-                                     EOS_Wright_coeffs const& cf) noexcept
+                                     EOS_Wright_full_coeffs const& cf) noexcept
 {
     using namespace amrex::literals;
 
@@ -77,9 +77,9 @@ void int_density_dz_wright_dpa_point(Real& dpa,
     /// Rational constants [nondim]
     Real const C1_9 = 1.0_rt/9.0_rt;
 
-    al0_2d = (cf.a0 + cf.a1s*T) + cf.a2s*S;
-    p0_2d = (cf.b0 + cf.b4s*S) + T * (cf.b1s + T*((cf.b2s + cf.b3s*T)) + cf.b5s*S);
-    lambda_2d = (cf.c0 +cf.c4s*S) + T * (cf.c1s + T*((cf.c2s + cf.c3s*T)) + cf.c5s*S);
+    al0_2d = cf.a0 + (cf.a1s*T + cf.a2s*S);
+    p0_2d = cf.b0 + ( cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)) );
+    lambda_2d = cf.c0 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) );
 
     /// A term in the Wright EOS [m3 kg-1]
     Real const al0 = al0_2d;
@@ -96,19 +96,19 @@ void int_density_dz_wright_dpa_point(Real& dpa,
     /// The inverse of al0 [kg m-3]
     Real const I_al0 = 1.0_rt / al0;
     /// The inverse of the denominator [Pa-1]
-    Real const I_Lzz = 1.0_rt / (p0 + (lambda * I_al0) + p_ave);
+    Real const I_Lzz = 1.0_rt / ((p0 + p_ave) + lambda * I_al0);
     /// A nondimensional ratio and its square [nondim]
-    Real const eps = 0.5_rt*GxRho*dz*I_Lzz;
+    Real const eps = 0.5_rt*(GxRho*dz)*I_Lzz;
     Real const eps2 = eps*eps;
 
-    ///     rho(j) = (pressure(j) + p0) / (lambda + al0*(pressure(j) + p0))
+    ///     rho = (pressure + p0) / (lambda + al0*(pressure + p0))
 
     /// The density anomaly from rho_ref [kg m-3].
     Real const rho_anom = (p0 + p_ave)*(I_Lzz*I_al0) - rho_ref_mks;
     /// [kg m-1 s-2]
-    Real const rem = I_Rho * (lambda * (I_al0*I_al0)) * eps2 *
-                     (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
-    dpa = Pa_to_RL2_T2 * (g_Earth*rho_anom*dz - 2.0_rt*eps*rem);
+    Real const rem = (I_Rho * (lambda * (I_al0*I_al0))) *
+                     (eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2))));
+    dpa = Pa_to_RL2_T2 * ((g_Earth*rho_anom)*dz - 2.0_rt*eps*rem);
 }
 
 ///
@@ -136,7 +136,7 @@ void int_density_dz_wright_dpa_point(Real& dpa,
 /// @param cf           The partly rescaled parameters in the Wright equation of state
 ///
 AMREX_GPU_DEVICE AMREX_FORCE_INLINE
-void int_density_dz_wright_dpa_intz_point(Real& dpa,
+void int_density_dz_wright_full_dpa_intz_point(Real& dpa,
                                           Real& intz_dpa,
                                           Real& al0_2d,
                                           Real& p0_2d,
@@ -151,7 +151,7 @@ void int_density_dz_wright_dpa_intz_point(Real& dpa,
                                           Real const I_Rho,
                                           Real const rho_ref_mks,
                                           Real const Pa_to_RL2_T2,
-                                          EOS_Wright_coeffs const& cf) noexcept
+                                          EOS_Wright_full_coeffs const& cf) noexcept
 {
     using namespace amrex::literals;
 
@@ -160,9 +160,9 @@ void int_density_dz_wright_dpa_intz_point(Real& dpa,
     /// Rational constants [nondim]
     Real const C1_9 = 1.0_rt/9.0_rt;
 
-    al0_2d = (cf.a0 + cf.a1s*T) + cf.a2s*S;
-    p0_2d = (cf.b0 + cf.b4s*S) + T * (cf.b1s + T*((cf.b2s + cf.b3s*T)) + cf.b5s*S);
-    lambda_2d = (cf.c0 +cf.c4s*S) + T * (cf.c1s + T*((cf.c2s + cf.c3s*T)) + cf.c5s*S);
+    al0_2d = cf.a0 + (cf.a1s*T + cf.a2s*S);
+    p0_2d = cf.b0 + ( cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)) );
+    lambda_2d = cf.c0 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) );
 
     /// A term in the Wright EOS [m3 kg-1]
     Real const al0 = al0_2d;
@@ -179,20 +179,20 @@ void int_density_dz_wright_dpa_intz_point(Real& dpa,
     /// The inverse of al0 [kg m-3]
     Real const I_al0 = 1.0_rt / al0;
     /// The inverse of the denominator [Pa-1]
-    Real const I_Lzz = 1.0_rt / (p0 + (lambda * I_al0) + p_ave);
+    Real const I_Lzz = 1.0_rt / ((p0 + p_ave) + lambda * I_al0);
     /// A nondimensional ratio and its square [nondim]
-    Real const eps = 0.5_rt*GxRho*dz*I_Lzz;
+    Real const eps = 0.5_rt*(GxRho*dz)*I_Lzz;
     Real const eps2 = eps*eps;
 
-    ///     rho(j) = (pressure(j) + p0) / (lambda + al0*(pressure(j) + p0))
+    ///     rho = (pressure + p0) / (lambda + al0*(pressure + p0))
 
     /// The density anomaly from rho_ref [kg m-3].
     Real const rho_anom = (p0 + p_ave)*(I_Lzz*I_al0) - rho_ref_mks;
     /// [kg m-1 s-2]
-    Real const rem = I_Rho * (lambda * (I_al0*I_al0)) * eps2 *
-                     (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
-    dpa = Pa_to_RL2_T2 * (g_Earth*rho_anom*dz - 2.0_rt*eps*rem);
-    intz_dpa = Pa_to_RL2_T2 * (0.5_rt*g_Earth*rho_anom*(dz*dz) - dz*(1.0_rt+eps)*rem);
+    Real const rem = (I_Rho * (lambda * (I_al0*I_al0))) *
+                     (eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2))));
+    dpa = Pa_to_RL2_T2 * ((g_Earth*rho_anom)*dz - 2.0_rt*eps*rem);
+    intz_dpa = Pa_to_RL2_T2 * (0.5_rt*(g_Earth*rho_anom)*(dz*dz) - dz*((1.0_rt+eps)*rem));
 }
 
 ///
@@ -215,7 +215,7 @@ void int_density_dz_wright_dpa_intz_point(Real& dpa,
 /// @param cf         The partly rescaled parameters in the Wright equation of state
 ///
 AMREX_GPU_DEVICE AMREX_FORCE_INLINE
-void int_spec_vol_dp_wright_dza_point(Real& dza,
+void int_spec_vol_dp_wright_full_dza_point(Real& dza,
                                       Real& al0_2d,
                                       Real& p0_2d,
                                       Real& lambda_2d,
@@ -227,7 +227,7 @@ void int_spec_vol_dp_wright_dza_point(Real& dza,
                                       Real const al0_scale,
                                       Real const p0_scale,
                                       Real const lam_scale,
-                                      EOS_Wright_coeffs const& cf) noexcept
+                                      EOS_Wright_full_coeffs const& cf) noexcept
 {
     using namespace amrex::literals;
 
@@ -236,9 +236,9 @@ void int_spec_vol_dp_wright_dza_point(Real& dza,
     /// Rational constants [nondim]
     Real const C1_9 = 1.0_rt/9.0_rt;
 
-    al0_2d = al0_scale * ( (cf.a0 + cf.a1s*T) + cf.a2s*S );
-    p0_2d = p0_scale * ( (cf.b0 + cf.b4s*S) + T * (cf.b1s + T*((cf.b2s + cf.b3s*T)) + cf.b5s*S) );
-    lambda_2d = lam_scale * ( (cf.c0 + cf.c4s*S) + T * (cf.c1s + T*((cf.c2s + cf.c3s*T)) + cf.c5s*S) );
+    al0_2d = al0_scale * ( cf.a0 + (cf.a1s*T + cf.a2s*S) );
+    p0_2d = p0_scale * ( cf.b0 + ( cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)) ) );
+    lambda_2d = lam_scale * ( cf.c0 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) ) );
 
     /// A term in the Wright EOS [R-1 ~> m3 kg-1]
     Real const al0 = al0_2d;
@@ -250,14 +250,16 @@ void int_spec_vol_dp_wright_dza_point(Real& dza,
     Real const dp = p_b - p_t;
     /// The layer average pressure [R L2 T-2 ~> Pa]
     Real const p_ave = 0.5_rt*(p_t+p_b);
+    /// The inverse of p0 plus p_ave [T2 R-1 L-2 ~> Pa-1].
+    Real const I_pterm = 1.0_rt / (p0 + p_ave);
 
     /// A nondimensional ratio and its square [nondim]
-    Real const eps = 0.5_rt * dp / (p0 + p_ave);
+    Real const eps = 0.5_rt * dp * I_pterm;
     Real const eps2 = eps*eps;
     /// The depth averaged specific volume anomaly [R-1 ~> m3 kg-1].
-    Real const alpha_anom = al0 + lambda / (p0 + p_ave) - spv_ref;
+    Real const alpha_anom = (al0 - spv_ref) + lambda * I_pterm;
     /// [L2 T-2 ~> m2 s-2]
-    Real const rem = lambda * eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
+    Real const rem = (lambda * eps2) * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
     dza = alpha_anom*dp + 2.0_rt*eps*rem;
 }
 
@@ -283,7 +285,7 @@ void int_spec_vol_dp_wright_dza_point(Real& dza,
 /// @param cf         The partly rescaled parameters in the Wright equation of state
 ///
 AMREX_GPU_DEVICE AMREX_FORCE_INLINE
-void int_spec_vol_dp_wright_dza_intp_point(Real& dza,
+void int_spec_vol_dp_wright_full_dza_intp_point(Real& dza,
                                            Real& intp_dza,
                                            Real& al0_2d,
                                            Real& p0_2d,
@@ -296,7 +298,7 @@ void int_spec_vol_dp_wright_dza_intp_point(Real& dza,
                                            Real const al0_scale,
                                            Real const p0_scale,
                                            Real const lam_scale,
-                                           EOS_Wright_coeffs const& cf) noexcept
+                                           EOS_Wright_full_coeffs const& cf) noexcept
 {
     using namespace amrex::literals;
 
@@ -305,9 +307,9 @@ void int_spec_vol_dp_wright_dza_intp_point(Real& dza,
     /// Rational constants [nondim]
     Real const C1_9 = 1.0_rt/9.0_rt;
 
-    al0_2d = al0_scale * ( (cf.a0 + cf.a1s*T) + cf.a2s*S );
-    p0_2d = p0_scale * ( (cf.b0 + cf.b4s*S) + T * (cf.b1s + T*((cf.b2s + cf.b3s*T)) + cf.b5s*S) );
-    lambda_2d = lam_scale * ( (cf.c0 + cf.c4s*S) + T * (cf.c1s + T*((cf.c2s + cf.c3s*T)) + cf.c5s*S) );
+    al0_2d = al0_scale * ( cf.a0 + (cf.a1s*T + cf.a2s*S) );
+    p0_2d = p0_scale * ( cf.b0 + ( cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)) ) );
+    lambda_2d = lam_scale * ( cf.c0 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) ) );
 
     /// A term in the Wright EOS [R-1 ~> m3 kg-1]
     Real const al0 = al0_2d;
@@ -319,16 +321,167 @@ void int_spec_vol_dp_wright_dza_intp_point(Real& dza,
     Real const dp = p_b - p_t;
     /// The layer average pressure [R L2 T-2 ~> Pa]
     Real const p_ave = 0.5_rt*(p_t+p_b);
+    /// The inverse of p0 plus p_ave [T2 R-1 L-2 ~> Pa-1].
+    Real const I_pterm = 1.0_rt / (p0 + p_ave);
 
     /// A nondimensional ratio and its square [nondim]
-    Real const eps = 0.5_rt * dp / (p0 + p_ave);
+    Real const eps = 0.5_rt * dp * I_pterm;
     Real const eps2 = eps*eps;
     /// The depth averaged specific volume anomaly [R-1 ~> m3 kg-1].
-    Real const alpha_anom = al0 + lambda / (p0 + p_ave) - spv_ref;
+    Real const alpha_anom = (al0 - spv_ref) + lambda * I_pterm;
     /// [L2 T-2 ~> m2 s-2]
-    Real const rem = lambda * eps2 * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
+    Real const rem = (lambda * eps2) * (C1_3 + eps2*(0.2_rt + eps2*(C1_7 + C1_9*eps2)));
     dza = alpha_anom*dp + 2.0_rt*eps*rem;
-    intp_dza = 0.5_rt*alpha_anom*(dp*dp) - dp*(1.0_rt-eps)*rem;
+    intp_dza = 0.5_rt*alpha_anom*(dp*dp) - dp*((1.0_rt-eps)*rem);
+}
+
+///
+/// @brief In situ density of sea water using the full range Wright, 1997 equation of state [kg m-3]
+///
+/// @param T        Potential temperature relative to the surface [degC]
+/// @param S        Salinity [PSU]
+/// @param pressure Pressure [Pa]
+/// @param cf       The parameters in the Wright equation of state
+/// @return In situ density [kg m-3]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+Real density_elem_Wright_full_point(Real const T, Real const S, Real const pressure,
+                                   EOS_Wright_full_coeffs const& cf) noexcept
+{
+    /// The specific volume at 0 lambda in the Wright EOS [m3 kg-1]
+    Real const al0 = cf.a0 + (cf.a1s*T + cf.a2s*S);
+    /// The pressure offset in the Wright EOS [Pa]
+    Real const p0 = cf.b0 + ( cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)) );
+    /// The sound speed squared at 0 alpha in the Wright EOS [m2 s-2]
+    Real const lambda = cf.c0 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) );
+    return (pressure + p0) / (lambda + al0*(pressure + p0));
+}
+
+///
+/// @brief In situ density anomaly of sea water using the full range Wright, 1997 equation of state [kg m-3]
+///
+/// @param T        Potential temperature relative to the surface [degC]
+/// @param S        Salinity [PSU]
+/// @param pressure Pressure [Pa]
+/// @param rho_ref  A reference density [kg m-3]
+/// @param cf       The parameters in the Wright equation of state
+/// @return In situ density anomaly from rho_ref [kg m-3]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+Real density_anomaly_elem_Wright_full_point(Real const T, Real const S, Real const pressure, Real const rho_ref,
+                                           EOS_Wright_full_coeffs const& cf) noexcept
+{
+    using namespace amrex::literals;
+
+    /// A corrected offset to the pressure, including contributions from rho_ref [Pa]
+    Real const pa_000 = cf.b0*(1.0_rt - cf.a0*rho_ref) - rho_ref*cf.c0;
+    /// The contributions of temperature and salinity to al0 [m3 kg-1]
+    Real const al_TS = cf.a1s*T + cf.a2s*S;
+    /// The specific volume at 0 lambda in the Wright EOS [m3 kg-1]
+    Real const al0 = cf.a0 + al_TS;
+    /// A combination of the pressure and the temperature and salinity contributions to p0 [Pa]
+    Real const p_TSp = pressure + (cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)));
+    /// The contributions of temperature and salinity to lambda [m2 s-2]
+    Real const lam_TS = cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S));
+
+    /// The following two expressions are mathematically equivalent.
+    /// rho = (b0 + p0_TSp) / ((c0 + lam_TS) + al0*(b0 + p0_TSp)) - rho_ref
+    return (pa_000 + (p_TSp - rho_ref*(p_TSp*al0 + (cf.b0*al_TS + lam_TS)))) /
+           ( (cf.c0 + lam_TS) + al0*(cf.b0 + p_TSp) );
+}
+
+///
+/// @brief In situ specific volume anomaly of sea water using the full range Wright, 1997 equation of state [m3 kg-1]
+///
+/// @param T        Potential temperature relative to the surface [degC]
+/// @param S        Salinity [PSU]
+/// @param pressure Pressure [Pa]
+/// @param spv_ref  A reference specific volume [m3 kg-1]
+/// @param cf       The parameters in the Wright equation of state
+/// @return In situ specific volume anomaly from spv_ref [m3 kg-1]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+Real spec_vol_anomaly_elem_Wright_full_point(Real const T, Real const S, Real const pressure, Real const spv_ref,
+                                            EOS_Wright_full_coeffs const& cf) noexcept
+{
+    /// A corrected offset to lambda, including contributions from spv_ref [m2 s-2]
+    Real const lam_000 = cf.c0 + (cf.a0 - spv_ref)*cf.b0;
+    /// The contributions of temperature and salinity to al0 [m3 kg-1]
+    Real const al_TS = cf.a1s*T + cf.a2s*S;
+    /// A combination of the pressure and the temperature and salinity contributions to p0 [Pa]
+    Real const p_TSp = pressure + (cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)));
+    /// The sound speed squared at 0 alpha in the Wright EOS [m2 s-2], perhaps with
+    /// an offset to account for spv_ref
+    Real const lambda = lam_000 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) );
+    /// This is equivalent to the expression below minus spv_ref, but less sensitive to roundoff.
+    return al_TS + (lambda + (cf.a0 - spv_ref)*p_TSp) / (cf.b0 + p_TSp);
+}
+
+///
+/// @brief Calculate the partial derivatives of density with potential temperature and salinity
+///        using the full range equation of state, as fit by Wright, 1997
+///
+/// @param T        Potential temperature relative to the surface [degC]
+/// @param S        Salinity [PSU]
+/// @param pressure Pressure [Pa]
+/// @param drho_dT  The partial derivative of density with potential temperature [kg m-3 degC-1]
+/// @param drho_dS  The partial derivative of density with salinity, in [kg m-3 PSU-1]
+/// @param cf       The parameters in the Wright equation of state
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+void calculate_density_derivs_elem_Wright_full_point(Real const T, Real const S, Real const pressure,
+                                                     Real& drho_dT, Real& drho_dS,
+                                                     EOS_Wright_full_coeffs const& cf) noexcept
+{
+    using namespace amrex::literals;
+
+    /// The specific volume at 0 lambda in the Wright EOS [m3 kg-1]
+    Real const al0 = cf.a0 + (cf.a1s*T + cf.a2s*S);
+    /// The pressure offset in the Wright EOS [Pa]
+    Real const p0 = cf.b0 + ( cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)) );
+    /// The sound speed squared at 0 alpha in the Wright EOS [m2 s-2]
+    Real const lambda = cf.c0 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) );
+    /// The inverse of the square of the denominator of density in the Wright EOS [s4 m-4]
+    Real const I_denom2 = 1.0_rt / ((lambda + al0*(pressure + p0)) * (lambda + al0*(pressure + p0)));
+
+    drho_dT = I_denom2 * (lambda * (cf.b1s + (T*(2.0_rt*cf.b2s + 3.0_rt*cf.b3s*T) + cf.b5s*S)) -
+       (pressure+p0) * ( (pressure+p0)*cf.a1s + (cf.c1s + (T*(cf.c2s*2.0_rt + cf.c3s*3.0_rt*T) + cf.c5s*S)) ));
+    drho_dS = I_denom2 * (lambda * (cf.b4s + cf.b5s*T) -
+       (pressure+p0) * ( (pressure+p0)*cf.a2s + (cf.c4s + cf.c5s*T) ));
+}
+
+///
+/// @brief Calculate the partial derivatives of specific volume with temperature and salinity
+///        using the full range equation of state, as fit by Wright, 1997
+///
+/// @param T        Potential temperature [degC]
+/// @param S        Salinity [PSU]
+/// @param pressure Pressure [Pa]
+/// @param dSV_dT   The partial derivative of specific volume with potential temperature
+///                 [m3 kg-1 degC-1]
+/// @param dSV_dS   The partial derivative of specific volume with salinity [m3 kg-1 PSU-1]
+/// @param cf       The parameters in the Wright equation of state
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+void calculate_specvol_derivs_elem_Wright_full_point(Real const T, Real const S, Real const pressure,
+                                                     Real& dSV_dT, Real& dSV_dS,
+                                                     EOS_Wright_full_coeffs const& cf) noexcept
+{
+    using namespace amrex::literals;
+
+    /// The pressure offset in the Wright EOS [Pa]
+    Real const p0 = cf.b0 + ( cf.b4s*S + T * (cf.b1s + (T*(cf.b2s + cf.b3s*T) + cf.b5s*S)) );
+    /// The sound speed squared at 0 alpha in the Wright EOS [m2 s-2]
+    Real const lambda = cf.c0 + ( cf.c4s*S + T * (cf.c1s + (T*(cf.c2s + cf.c3s*T) + cf.c5s*S)) );
+
+    // SV = al0 + lambda / (pressure + p0)
+
+    /// The inverse of the denominator of specific volume in the Wright EOS [Pa-1]
+    Real const I_denom = 1.0_rt / (pressure + p0);
+    dSV_dT = cf.a1s + I_denom * ((cf.c1s + (T*(2.0_rt*cf.c2s + 3.0_rt*cf.c3s*T) + cf.c5s*S)) -
+                                 (I_denom * lambda) * (cf.b1s + (T*(2.0_rt*cf.b2s + 3.0_rt*cf.b3s*T) + cf.b5s*S)));
+    dSV_dS = cf.a2s + I_denom * ((cf.c4s + cf.c5s*T) -
+                                 (I_denom * lambda) * (cf.b4s + cf.b5s*T));
 }
 
 } // namespace MOM

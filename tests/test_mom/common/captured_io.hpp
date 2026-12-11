@@ -51,9 +51,11 @@
 // -----------------
 //   * idxS / idxE / lb / ub are Fortran 1-based. box() subtracts 1 to convert
 //     into AMReX's 0-based world (matching the turbotmp bridge).
-//   * Captured arrays in this project happen to have lb == 1 for every
-//     dimension. fab() asserts that and builds a storage box that spans
-//     [0, shape-1] in each dim.
+//   * Arrays may have any lb (staggered u/v-point arrays can have lb != 1).
+//     fab_host()/int_fab_host() position the storage box at the array's true
+//     location, [lb-1, lb-1+shape-1] in each dim -- the same convention
+//     turbotmp::make_array4 uses in the bridge -- so arrays with different lb
+//     line up when indexed with the same absolute coordinates.
 //
 // AMReX dependency
 // ----------------
@@ -91,8 +93,8 @@ public:
     amrex::FArrayBox fab_host      (const std::string& name) const;
     amrex::FArrayBox fab_device    (const std::string& name) const;
     // 1D RealArray_t counterparts of fab_host()/fab_device(): the storage box
-    // spans [0, shape-1] along the first index and the single index 0 along
-    // the other two.
+    // spans [lb-1, lb-1+shape-1] along the first index and the single index 0
+    // along the other two.
     amrex::FArrayBox fab_host_1d   (const std::string& name) const;
     amrex::FArrayBox fab_device_1d (const std::string& name) const;
     amrex::IArrayBox int_fab_host  (const std::string& name) const;

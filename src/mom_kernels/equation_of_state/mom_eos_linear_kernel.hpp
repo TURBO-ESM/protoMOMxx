@@ -235,4 +235,125 @@ void int_spec_vol_dp_linear_dza_intp_point(Real& dza,
     intp_dza = 0.5_rt * alpha_anom * (dp * dp) - dp * ((1.0_rt - eps) * rem);
 }
 
+///
+/// @brief In situ density of sea water using a linear equation of state [kg m-3]
+///
+/// @param T          Potential temperature relative to the surface [degC]
+/// @param S          Salinity [ppt]
+/// @param pressure   Pressure [Pa]
+/// @param Rho_T0_S0  The density at T=0, S=0 and p=0 [kg m-3]
+/// @param dRho_dT    The derivative of density with temperature [kg m-3 degC-1]
+/// @param dRho_dS    The derivative of density with salinity [kg m-3 ppt-1]
+/// @param dRho_dp    The derivative of density with pressure [s2 m-2]
+/// @return In situ density [kg m-3]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+Real density_elem_linear_point(Real const T, Real const S, Real const pressure,
+                               Real const Rho_T0_S0, Real const dRho_dT,
+                               Real const dRho_dS, Real const dRho_dp) noexcept
+{
+    return Rho_T0_S0 + dRho_dT*T + dRho_dS*S + dRho_dp*pressure;
+}
+
+///
+/// @brief In situ density anomaly of sea water using a linear equation of state [kg m-3]
+///
+/// @param T          Potential temperature relative to the surface [degC]
+/// @param S          Salinity [ppt]
+/// @param pressure   Pressure [Pa]
+/// @param rho_ref    A reference density [kg m-3]
+/// @param Rho_T0_S0  The density at T=0, S=0 and p=0 [kg m-3]
+/// @param dRho_dT    The derivative of density with temperature [kg m-3 degC-1]
+/// @param dRho_dS    The derivative of density with salinity [kg m-3 ppt-1]
+/// @param dRho_dp    The derivative of density with pressure [s2 m-2]
+/// @return In situ density anomaly from rho_ref [kg m-3]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+Real density_anomaly_elem_linear_point(Real const T, Real const S, Real const pressure,
+                                       Real const rho_ref, Real const Rho_T0_S0, Real const dRho_dT,
+                                       Real const dRho_dS, Real const dRho_dp) noexcept
+{
+    return (Rho_T0_S0 - rho_ref) + ((dRho_dT*T + dRho_dS*S) + dRho_dp*pressure);
+}
+
+///
+/// @brief In situ specific volume anomaly of sea water using a linear equation of state [m3 kg-1]
+///
+/// @param T          Potential temperature relative to the surface [degC]
+/// @param S          Salinity [ppt]
+/// @param pressure   Pressure [Pa]
+/// @param spv_ref    A reference specific volume [m3 kg-1]
+/// @param Rho_T0_S0  The density at T=0, S=0 and p=0 [kg m-3]
+/// @param dRho_dT    The derivative of density with temperature [kg m-3 degC-1]
+/// @param dRho_dS    The derivative of density with salinity [kg m-3 ppt-1]
+/// @param dRho_dp    The derivative of density with pressure [s2 m-2]
+/// @return In situ specific volume anomaly from spv_ref [m3 kg-1]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+Real spec_vol_anomaly_elem_linear_point(Real const T, Real const S, Real const pressure,
+                                        Real const spv_ref, Real const Rho_T0_S0, Real const dRho_dT,
+                                        Real const dRho_dS, Real const dRho_dp) noexcept
+{
+    using namespace amrex::literals;
+
+    return ((1.0_rt - Rho_T0_S0*spv_ref) -
+             spv_ref*((dRho_dT*T + dRho_dS*S) + dRho_dp*pressure)) /
+           ( Rho_T0_S0 + ((dRho_dT*T + dRho_dS*S) + dRho_dp*pressure) );
+}
+
+///
+/// @brief Calculate the partial derivatives of density with potential temperature and salinity
+///        for a linear equation of state.
+///
+/// @param T        Potential temperature relative to the surface [degC].
+/// @param S        Salinity [ppt].
+/// @param pressure Pressure [Pa].
+/// @param drho_dT  The partial derivative of density with potential temperature
+///                 [kg m-3 degC-1].
+/// @param drho_dS  The partial derivative of density with salinity [kg m-3 ppt-1].
+/// @param dRho_dT_lin The derivative of density with temperature [kg m-3 degC-1]
+/// @param dRho_dS_lin The derivative of density with salinity [kg m-3 ppt-1]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+void calculate_density_derivs_elem_linear_point([[maybe_unused]] Real const T, [[maybe_unused]] Real const S,
+                                                [[maybe_unused]] Real const pressure,
+                                                Real& drho_dT, Real& drho_dS,
+                                                Real const dRho_dT_lin, Real const dRho_dS_lin) noexcept
+{
+    drho_dT = dRho_dT_lin;
+    drho_dS = dRho_dS_lin;
+}
+
+///
+/// @brief Calculate the derivatives of specific volume with temperature and salinity from T, S, and
+///        P using a linear equation of state
+///
+/// @param T          Potential temperature [degC]
+/// @param S          Salinity [ppt]
+/// @param pressure   pressure [Pa]
+/// @param dSV_dT     The partial derivative of specific volume with potential temperature
+///                   [m3 kg-1 degC-1]
+/// @param dSV_dS     The partial derivative of specific volume with salinity [m3 kg-1 ppt-1]
+/// @param Rho_T0_S0  The density at T=0, S=0 [kg m-3]
+/// @param dRho_dT_lin The derivative of density with temperature [kg m-3 degC-1]
+/// @param dRho_dS_lin The derivative of density with salinity [kg m-3 ppt-1]
+/// @param dRho_dp_lin The derivative of density with pressure [kg m-3 Pa-1]
+///
+AMREX_GPU_DEVICE AMREX_FORCE_INLINE
+void calculate_specvol_derivs_elem_linear_point(Real const T, Real const S, Real const pressure,
+                                                Real& dSV_dT, Real& dSV_dS,
+                                                Real const Rho_T0_S0, Real const dRho_dT_lin,
+                                                Real const dRho_dS_lin, Real const dRho_dp_lin) noexcept
+{
+    using namespace amrex::literals;
+
+    // Sv = 1.0 / (Rho_T0_S0 + dRho_dT*T + dRho_dS*S)
+    /// The density [kg m-3]
+    Real const rho = Rho_T0_S0 + ((dRho_dT_lin*T + dRho_dS_lin*S) + dRho_dp_lin*pressure);
+    /// The inverse of density squared [m6 kg-2]
+    Real const I_rho2 = 1.0_rt / (rho*rho);
+    dSV_dT = -dRho_dT_lin * I_rho2;
+    dSV_dS = -dRho_dS_lin * I_rho2;
+}
+
 } // namespace MOM
