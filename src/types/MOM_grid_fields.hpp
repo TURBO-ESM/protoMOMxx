@@ -82,6 +82,8 @@ struct GridFields {
                              ///< q points [nondim].
 
   amrex::MultiFab CoriolisBu;  ///< The Coriolis parameter at q points [T-1 ~> s-1].
+
+  amrex::Real Rad_Earth_L = 0.0;  ///< The radius of the planet [L ~> m].
 };
 
 } // namespace MOM

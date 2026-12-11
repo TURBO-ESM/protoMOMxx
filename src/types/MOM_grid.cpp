@@ -67,6 +67,10 @@ Grid::Grid(GridFields &&fields)
   check_created(fields_.mask2dBu, "mask2dBu");
 
   check_created(fields_.CoriolisBu, "CoriolisBu");
+
+  if (!(fields_.Rad_Earth_L > 0.0)) {
+    logger::fatal("Grid: the planet's radius Rad_Earth_L must be positive.");
+  }
 }
 
 } // namespace MOM

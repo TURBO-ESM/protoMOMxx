@@ -42,8 +42,11 @@ void Model::step(const MechForcing &forces, const amrex::Real time_interval) {
   // tracers after every ntastep-th dynamics step and after the last one.
   // defer: DT_TRACER_ADVECT, whose default, DT_THERM, is used here.
   const amrex::Real dt_tr_adv = config_.dt_therm;
-  const int ntastep =
-      std::max(1, std::min(n_max, static_cast<int>(std::floor(dt_tr_adv / dt + 0.001))));
+  // Bounded to [1, n_max] before the conversion to int; a NaN gives n_max.
+  const amrex::Real n_tr_adv = std::floor(dt_tr_adv / dt + 0.001);
+  const int ntastep = !(n_tr_adv < amrex::Real(n_max))
+                          ? n_max
+                          : std::max(1, static_cast<int>(std::max(n_tr_adv, amrex::Real(1))));
 
   for (int n = 1; n <= n_max; ++n) {
     // The bottom boundary layer properties are updated at the first dynamics

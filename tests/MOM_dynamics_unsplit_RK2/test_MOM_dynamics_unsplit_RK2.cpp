@@ -2,6 +2,7 @@
 // its setup and one time step. Both need the grids, which live on the infra
 // layer, hence the main() below.
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -122,6 +123,9 @@ TEST(DynUnsplitRK2Test, StateAtRestStaysNearRest) {
   // pressure force would give over one step [L T-1 ~> m s-1] and [H ~> m].
   constexpr amrex::Real max_velocity = 1.0e-6;
   constexpr amrex::Real max_dh = 1.0e-12;
+  // A bound well below that motion, which stays exactly 0 without a pressure
+  // force [L T-1 ~> m s-1].
+  constexpr amrex::Real min_velocity = 1.0e-10;
   for (const int n_boxes : {1, 6}) {
     MOM::RuntimeParams params(double_gyre_input());
     const MOM::Domain whole = MOM::make_domain(params);
@@ -149,6 +153,7 @@ TEST(DynUnsplitRK2Test, StateAtRestStaysNearRest) {
     EXPECT_LT(max_difference(state.h, h_start), max_dh) << n_boxes << " boxes";
     EXPECT_LT(max_abs(state.u), max_velocity) << n_boxes << " boxes";
     EXPECT_LT(max_abs(state.v), max_velocity) << n_boxes << " boxes";
+    EXPECT_GT(std::max(max_abs(state.u), max_abs(state.v)), min_velocity) << n_boxes << " boxes";
   }
 }
 

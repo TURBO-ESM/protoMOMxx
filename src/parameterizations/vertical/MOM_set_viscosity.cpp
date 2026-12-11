@@ -371,8 +371,7 @@ void SetVisc::set_viscous_BBL(const amrex::MultiFab &u, const amrex::MultiFab &v
         mom_const_array(G.mask2dCu(), mfi), mom_const_array(G.mask2dCv(), mfi),
         mom_const_array(G.mask2dT(), mfi), mom_const_array(G.dx_Cv(), mfi),
         mom_const_array(G.dy_Cu(), mfi),
-        // The planet's radius, which the kernel does not read.
-        /*Rad_Earth_L=*/0.0, GV.Angstrom_H(), GV.Angstrom_Z(), GV.H_subroundoff(),
+        G.Rad_Earth_L(), GV.Angstrom_H(), GV.Angstrom_Z(), GV.H_subroundoff(),
         GV.dZ_subroundoff(), GV.H_to_RZ(), GV.RZ_to_H(), GV.m_to_H(), GV.g_Earth(),
         // g_Earth in Z2 T-2 units, and the length conversions, are 1 or
         // g_Earth without unit scaling.
