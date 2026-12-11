@@ -1,7 +1,7 @@
 ---
 name: generate_amrex_unit_test
 version: "0.3.3"
-description: Add (or extend) GoogleTest coverage under tests/test_mom/ for an already-implemented MOM::<kernel> AMReX function inside a TURBO-ESM/protoMOMxx checkout, replaying it against the Fortran-captured regression fixture (capture/<kernel>.{bin,meta}) via the existing test_mom::CapturedFile / expect_arrays_equal harness. Assumes the box-level AMReX kernel (src/mom_kernels/<module>.{hpp,cpp}) already exists -- produced by generate_amrex_code; this skill does not write kernel or bridge code, only tests/test_mom/ test files and CMake wiring. When no capture fixture exists yet, grounds the field mapping in the Fortran shim's capture-mode rec%add(...) calls (via an optional MOM6 checkout path or by user paste) so a real assertion can still be written, falling back to a GTEST_SKIP() stub only when neither a fixture nor Fortran source is available. Mirrors the pattern established by the existing tests/test_mom/mom_continuity_ppm/test_mom_continuity_ppm.cpp tests.
+description: Add (or extend) GoogleTest coverage under tests/test_mom/ for an already-implemented MOM::<kernel> AMReX function inside a TURBO-ESM/protoMOMxx checkout, replaying it against the Fortran-captured regression fixture (capture/<kernel>.{bin,meta}) via the existing test_mom::CapturedFile / expect_arrays_equal harness. Assumes the box-level AMReX kernel (src/mom_kernels/<group>/<module>.{hpp,cpp}) already exists -- produced by generate_amrex_code; this skill does not write kernel or bridge code, only tests/test_mom/ test files and CMake wiring. When no capture fixture exists yet, grounds the field mapping in the Fortran shim's capture-mode rec%add(...) calls (via an optional MOM6 checkout path or by user paste) so a real assertion can still be written, falling back to a GTEST_SKIP() stub only when neither a fixture nor Fortran source is available. Mirrors the pattern established by the existing tests/test_mom/mom_continuity_ppm/test_mom_continuity_ppm.cpp tests.
 user-invocable: true
 argument-hint: <function-name> [<mom6-directory>] [--work_dir <path>] [--enable_src_validate] [--enable_build] [--enable_git_commit] [--disable_git_commit]
 ---
@@ -14,7 +14,7 @@ lessons file — the reference material (the `tests/test_mom/` layout, the
 inline in each step below.
 
 **Out of scope:** writing or modifying the kernel itself
-(`src/mom_kernels/<module>.{hpp,cpp}`), the pointwise primitive, the bridge
+(`src/mom_kernels/<group>/<module>.{hpp,cpp}`), the pointwise primitive, the bridge
 (`turbotmp_<module>_bridge.{h,cpp}`), or any Fortran source. All of
 that is `generate_amrex_code`'s job and is assumed already merged —
 Step 2 stops if the kernel isn't there yet. This skill only adds to
@@ -156,7 +156,8 @@ by the global preference described in Step 11.
 ## Settle these decisions (ask if not obvious from the tree)
 
 1. **Host C++ module (`<module>`)** — discovered in Step 2 by grepping
-   `src/mom_kernels/*.hpp`, not assumed from any Fortran module name.
+   `src/mom_kernels/<group>/*.hpp` (any group directory, not `turbotmp/`),
+   not assumed from any Fortran module name.
 2. **Test target** — `test_mom_<module>`, file
    `tests/test_mom/<module>/test_<module>.cpp`. Append to it if it exists;
    create it (and the CMake block) if not.
@@ -197,11 +198,11 @@ If the user already specified any of these, take their values as-is.
      `Error: tests/test_mom/ scaffold not found under <work-dir> (common/, test_mom_main.cpp). This skill extends that scaffold; it does not create it from scratch.`
 
    **Confirm the plan.** Print one paragraph naming: the function name,
-   and that Step 2 will now search `src/mom_kernels/*.hpp` for its kernel
+   and that Step 2 will now search the kernel headers under `src/mom_kernels/` for its kernel
    declaration. Then proceed to Step 2.
 
 ### 2. Locate the kernel declaration
-   Run `grep -rln "[[:space:]]<lowercased_$0>[[:space:]]*(" <work-dir>/src/mom_kernels/*.hpp`
+   Run `grep -rln --include='*.hpp' --exclude-dir=turbotmp "[[:space:]]<lowercased_$0>[[:space:]]*(" <work-dir>/src/mom_kernels`
    (match the symbol inside `namespace MOM`, case-sensitive on the
    lowercased form generate_amrex_code uses).
    - 0 matches → stop:
@@ -243,7 +244,7 @@ If the user already specified any of these, take their values as-is.
          `type(Box_t)` → `Box_t`, `real` → `real64`, `logical` →
          `logical`, `integer` → `integer`. Also read the matching
          `bind(C)` interface block (or the protoMOMxx-side bridge
-         header/`.cpp` under `<work-dir>/src/mom_kernels/turbotmp_<module>_bridge.*`)
+         header/`.cpp` under `<work-dir>/src/mom_kernels/turbotmp/turbotmp_<module>_bridge.*`)
          as an independent cross-check on argument order and type —
          if the two disagree, stop and ask rather than picking one.
          Record `ground_truth=fortran_source` plus the file path and

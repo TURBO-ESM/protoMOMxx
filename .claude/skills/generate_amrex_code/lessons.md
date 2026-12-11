@@ -48,11 +48,28 @@ can be unit-tested or replaced independently.
 | File | Role |
 |---|---|
 | `src/mom_kernels/turbotmp/turbotmp_helper.{hpp,cpp}` | generic `A4Box`/`IntA4Box` containers + GPU arena alloc/free + Fortran↔C transpose. Reusable across all bridges. |
-| `src/mom_kernels/turbotmp_<module>_bridge.h` | `extern "C"` prototypes of the bridge entry points; includes TIM's `turbotmp_bridge_c_types.h` for `RealArray_C`, `LogicalArray_C`, `Box_C`. |
-| `src/mom_kernels/turbotmp_<module>_bridge.cpp` | bridge implementations: marshalling only, no math. |
-| `src/mom_kernels/<module>.hpp` | public AMReX kernel API in namespace `MOM`. |
-| `src/mom_kernels/<module>.cpp` | box-level AMReX kernels (`ParallelFor` lambdas). |
-| `src/mom_kernels/<module>_kernel.hpp` | per-cell device primitives `*_point`. |
+| `src/mom_kernels/turbotmp/turbotmp_<module>_bridge.h` | `extern "C"` prototypes of the bridge entry points; includes TIM's `turbotmp_bridge_c_types.h` for `RealArray_C`, `LogicalArray_C`, `Box_C`. |
+| `src/mom_kernels/turbotmp/turbotmp_<module>_bridge.cpp` | bridge implementations: marshalling only, no math. |
+| `src/mom_kernels/<group>/<module>.hpp` | public AMReX kernel API in namespace `MOM`. |
+| `src/mom_kernels/<group>/<module>.cpp` | box-level AMReX kernels (`ParallelFor` lambdas). |
+| `src/mom_kernels/<group>/<module>_kernel.hpp` | per-cell device primitives `*_point`. |
+
+`<group>` is the directory of the Fortran source under MOM6's `src/`,
+which `src/mom_kernels/` mirrors: `core`, `equation_of_state`,
+`framework`, `parameterizations/lateral` or `parameterizations/vertical`
+(e.g. `src/core/MOM_PressureForce_FV.F90` → `src/mom_kernels/core/`,
+`src/parameterizations/vertical/MOM_set_viscosity.F90` →
+`src/mom_kernels/parameterizations/vertical/`). Every bridge, and every
+header only the bridges include, goes in `src/mom_kernels/turbotmp/`,
+whatever its group. Includes name the file only (`#include
+"mom_eos_kernel.hpp"`), never a directory: the `mom_kernels` target puts
+every group directory on its include path, and `mom_bridge` adds
+`turbotmp/`. A group MOM6 has but `src/mom_kernels/` does not yet (e.g.
+`ALE`, `tracer`) needs its directory created and added to the
+`mom_kernels` include directories in `src/mom_kernels/CMakeLists.txt`.
+Every file name must be unique across all the directories: turbo-stack's
+legacy mkmf build (`build.sh`) lists the whole `src/mom_kernels/` tree and
+keeps only the first file of each base name.
 
 Build targets (all in `src/mom_kernels/CMakeLists.txt`): kernel `.cpp`
 files go into `mom_kernels` (alias `protoMOMxx::mom_kernels`, links
@@ -65,8 +82,9 @@ listed in that file's CUDA `LANGUAGE` source properties. Everything
 under `src/` must be fully Doxygen-documented: protoMOMxx's
 `docs-check.yaml` runs Doxygen with `WARN_AS_ERROR`.
 
-Naming is symmetric with the Fortran side: bridges are co-located with the
-kernels they wrap and prefixed `turbotmp_` to mark them as scaffolding —
+Naming is symmetric with the Fortran side: bridges are named after the
+kernels they wrap, kept together in `turbotmp/`, and prefixed `turbotmp_`
+to mark them as scaffolding —
 the prefix advertises that these symbols are temporary and may be retired
 once full ports are validated.
 
@@ -180,7 +198,7 @@ serves both layers — there is no separate "_C" bridge type and
 pattern for a module-specific type: forward-declared in the module's
 `turbotmp_<module>_bridge.h` (a pointer parameter only needs a forward
 declaration), with the **full** definition living in the module's
-kernel header (`src/mom_kernels/<module>.hpp`), where kernels read its fields
+kernel header (`src/mom_kernels/<group>/<module>.hpp`), where kernels read its fields
 directly (e.g. `CS.vol_CFL`) — never in the shared
 `turbotmp_bridge_c_types.h` (TIM's `tim/cpp/`), which is for universal,
 reusable-across-every-module types (`RealArray_C`, `Box_C`,
@@ -612,8 +630,7 @@ PR #8's ~30 commits surface the friction worth flagging:
     staggered u/v-point arrays in one call — crashed or produced
     non-bit-for-bit results in real MOM6 integration while their
     GoogleTest unit tests all passed. The unit tests call `MOM::kernel`
-    directly with correctly-positioned `Array4`s (built from
-    `CapturedFile`, which does honor real `lb`), so they never exercise
+    directly with `Array4`s built by `CapturedFile`, so they never exercise
     the bridge's marshalling at all — this bug is structurally
     invisible to a kernel-level unit test and only shows up once the
     real Fortran caller drives the actual `turbotmp_*_bridge` entry
@@ -624,9 +641,13 @@ PR #8's ~30 commits surface the friction worth flagging:
     `make_array4`/`make_int_array4` with its **own** descriptor (§2,
     §6), which carries its real `lb[]`. A descriptor passed for the
     wrong argument, or an `A4Box` built some other way from `shape[]`
-    alone, reintroduces the bug. (Before TIM #48 the helpers took the
-    extents and lower bounds as separate integers, and the original bug
-    was a call site that passed `shape[]` but not `lb[]`.)
+    alone, reintroduces the bug. (TIM #28 made the helpers position
+    by `lb`; before TIM #48 they took the extents and lower bounds as
+    separate integers, and the original bug was a call site that
+    passed `shape[]` but not `lb[]`.) `CapturedFile` did not get the
+    same fix at the time: until December 2026 it rejected any captured
+    array with `lb != 1` and placed every array at index 0. It now
+    positions each array at `lb-1`, like `make_array4`.
 
 ---
 13. **A Fortran output with no bridge channel.** `zonal_mass_flux`'s
@@ -681,7 +702,7 @@ PR #8's ~30 commits surface the friction worth flagging:
     `Array4(p, Dim3 begin, Dim3 end, ncomp)` constructor, and the
     `.p` member, are still available in 26.x.
 17. **Every box-level kernel starts with `BL_PROFILE`.** The first
-    statement of each public `MOM::<kernel>` in `src/mom_kernels/<module>.cpp`
+    statement of each public `MOM::<kernel>` in `src/mom_kernels/<group>/<module>.cpp`
     is `BL_PROFILE("<kernel>");`, with the kernel's own C++ name as the
     label, followed by a blank line. It goes before any OBC guard, so
     the timer covers the whole call. Include `<AMReX.H>` in the
@@ -798,3 +819,36 @@ The same shared-per-thread-device-function pattern is now the planned
 approach for per-point helper families (§5.1). CorAdCalc's WENO/UP3
 helpers were decided that way from the start, so the Fortran helpers
 are never bridged individually.
+
+**Stanley EOS in the PressureForce call tree (deferred; aborts today):**
+`USE_STANLEY_PGF = True` (e.g. `examples/cesm_t232`) reaches
+`AMREX_ABORT_LOC` in `PressureForce_FV_Bouss` and in the Stanley branches
+of `generic_plm_update_dpa`/`_intx_dpa`/`_inty_dpa`,
+`int_density_dz_generic_plm` and `int_density_dz_generic_ppm`. The
+Fortran side is already fully bridged and captured (the `use_stanley_eos`
+and `use_varT`/`use_covarTS`/`use_varS` flags, `tv%varT`/`varS`/`covarTS`
+through `PressureForce_tv_C`, `p_stanley`/`rho_pgf`/`rho_stanley_pgf`
+through the FV-Bouss and TR bridges); only the C++ is missing. Planned
+steps: (1) `calculate_density_second_derivs_elem_*_point` for the linear
+and three Wright forms, a `calculate_density_second_derivs_point<form>`
+wrapper with `calculate_density_second_derivs_1d`'s unit scaling, and
+`calculate_stanley_density_point<form>` (`MOM_EOS.F90:497-538`);
+(2) the Stanley branches of the three PLM update kernels (5-point
+vertical and 15-point lateral sub-grid sampling of the variances);
+(3) pass the variances and flags from `int_density_dz_generic_plm`,
+`PressureForce_FV_Bouss` and `PressureForce_TR` through their bridges;
+(4) the `PressureForce_FV_Bouss` Stanley diagnostics (`p_stanley`,
+`rho_pgf`, `rho_stanley_pgf`); (5, optional) the PPM Stanley branch,
+needed only for `PRESSURE_RECONSTRUCTION_SCHEME = 2`.
+
+**Capture fixtures from the first call on rank 0 can be degenerate:**
+`turbotmp_helperF`'s capture records only the first call, on the root
+PE (`already_recorded` + `is_root_pe`). For `cesm_t232` that gives
+fixtures where `tv%varT` is all zero (not yet computed at the first
+pressure-force call) and rank 0's subdomain is almost entirely vanished
+layers (`PFu_after` all zero), so a Stanley test would pass with wrong
+second derivatives. Fix on the MOM6 side: let the capture choose the
+call number and/or the rank (e.g. through environment variables), then
+re-record the Stanley fixtures. Until then, back the Stanley work with
+a direct unit test of the EOS second derivatives on chosen T, S and
+`varT` values.

@@ -1,3 +1,4 @@
+// SKILLS: 0.3.3
 #include <AMReX_Arena.H>
 #include <AMReX_Gpu.H>
 #include <AMReX_Array4.H>
@@ -8,11 +9,11 @@
 namespace turbotmp {
 
 namespace {
-// Extents and lower bounds of a 2D or 3D descriptor, padded to 3D with 1.
+// Extents and lower bounds of a 1D, 2D or 3D descriptor, padded to 3D with 1.
 void descriptor_dims(int dim, const int* shape, const int* lb, int n[3], int l[3])
 {
-    if (dim != 2 && dim != 3) {
-        amrex::Abort("turbotmp: array descriptor must be 2D or 3D");
+    if (dim < 1 || dim > 3) {
+        amrex::Abort("turbotmp: array descriptor must be 1D, 2D or 3D");
     }
     for (int d = 0; d < 3; ++d) {
         n[d] = (d < dim) ? shape[d] : 1;
