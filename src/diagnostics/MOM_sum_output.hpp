@@ -111,7 +111,12 @@ public:
   // The energy file can't be shared, and the references can't be reseated.
   SumOutput(const SumOutput &) = delete;
   SumOutput &operator=(const SumOutput &) = delete;
-  SumOutput(SumOutput &&) = default;
+  /// @brief Move the diagnostics into a new object, which takes over the
+  /// energy file, the depth list, the schedule and the totals. It refers to
+  /// the same domain and grids, which must outlive it. The moved-from object
+  /// must not be used again.
+  /// @param other The diagnostics to move from.
+  SumOutput(SumOutput &&other) = default;
   SumOutput &operator=(SumOutput &&) = delete;
 
   /// @brief Compute the integrated diagnostics, if they are due, write them
