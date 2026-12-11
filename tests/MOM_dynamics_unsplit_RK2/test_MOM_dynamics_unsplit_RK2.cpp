@@ -110,8 +110,8 @@ TEST(DynUnsplitRK2Test, HaloNarrowerThanCoriolisStencilIsFatal) {
 }
 
 // One step from double_gyre's state at rest, on one box and on six. Without
-// wind every force term is 0, and the pressure force is still a stub, so the
-// state stays at rest and h doesn't change. This checks that the step runs,
+// wind, the only force left is the pressure gradient, which is 0 at rest when
+// the interfaces are flat, so the state stays at rest and h doesn't change. This checks that the step runs,
 // including its halo exchanges and the continuity call that updates h in
 // place.
 TEST(DynUnsplitRK2Test, StateAtRestStaysAtRest) {

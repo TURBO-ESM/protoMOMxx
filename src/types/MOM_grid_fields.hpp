@@ -32,6 +32,8 @@ struct GridFields {
   amrex::MultiFab areaT;     ///< The area of an h-cell [L2 ~> m2].
   amrex::MultiFab bathyT;    ///< The ocean bottom depth at h points, positive below
                              ///< the surface [Z ~> m].
+  amrex::MultiFab meanSL;    ///< The spatially varying time mean sea level, positive above
+                             ///< the reference height, at h points [Z ~> m].
   amrex::MultiFab mask2dT;   ///< 0 for land points and 1 for ocean points at
                              ///< h points [nondim].
   amrex::MultiFab IdxT;      ///< 1/dxT, or 0 where dxT is 0 [L-1 ~> m-1].

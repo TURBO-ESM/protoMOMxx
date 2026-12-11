@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 
 #include "MOM.hpp"
@@ -37,12 +38,21 @@ void Model::step(const MechForcing &forces, const amrex::Real time_interval) {
   }
   const amrex::Real dt = time_interval / amrex::Real(n_max);
 
+  // The number of dynamics steps per tracer advection step. MOM6 advects the
+  // tracers after every ntastep-th dynamics step and after the last one.
+  // defer: DT_TRACER_ADVECT, whose default, DT_THERM, is used here.
+  const amrex::Real dt_tr_adv = config_.dt_therm;
+  const int ntastep =
+      std::max(1, std::min(n_max, static_cast<int>(std::floor(dt_tr_adv / dt + 0.001))));
+
   for (int n = 1; n <= n_max; ++n) {
-    // todo: update the bottom boundary layer properties when step_MOM does:
-    //       at the first dynamics step of each thermodynamic step (DT_THERM),
-    //       through its bbl_time_int. The call is
-    //       set_visc_.set_viscous_BBL(state_.u, state_.v, state_.h, visc_);
-    //       it is left out while set_viscous_BBL is a stub.
+    // The bottom boundary layer properties are updated at the first dynamics
+    // step of each tracer advection step, when MOM6's t_dyn_rel_adv is 0, and
+    // at the first dynamics step of this call, as step_MOM does through
+    // bbl_time_int.
+    if (n == 1 || (n - 1) % ntastep == 0) {
+      set_visc_.set_viscous_BBL(state_.u, state_.v, state_.h, visc_);
+    }
     if (config_.split && config_.use_alt_split) {
       // defer: step_MOM_dyn_split_RK2b
       logger::fatal("step: The split RK2b time stepping (SPLIT_RK2B = True) "
@@ -162,10 +172,10 @@ Model::Config Model::read_config_switches(RuntimeParams &params) {
               .units = "s",
               .fail_if_missing = true});
 
-  // Read so that it is logged. MOM6 uses DT_THERM for the thermodynamic and
-  // bottom boundary layer cadences of step_MOM, which are not implemented yet.
-  amrex::Real dt_therm = config.dt;
-  params.get("DT_THERM", dt_therm,
+  // MOM6 uses DT_THERM for the thermodynamic and tracer advection cadences of
+  // step_MOM. Here it sets only the bottom boundary layer cadence.
+  config.dt_therm = config.dt;
+  params.get("DT_THERM", config.dt_therm,
              {.default_value = config.dt,
               .desc = "The thermodynamic time step. Ideally DT_THERM should be an integer "
                       "multiple of DT and of DT_TRACER_ADVECT and less than the forcing or "

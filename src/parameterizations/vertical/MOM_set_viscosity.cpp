@@ -4,9 +4,11 @@
 #include <string>
 
 #include <AMReX_GpuDevice.H>
+#include <AMReX_MFIter.H>
 
 #include "MOM_domains.hpp"
 #include "MOM_logger.hpp"
+#include "mom_interface_heights.hpp"
 
 namespace MOM {
 
@@ -281,27 +283,105 @@ SetVisc make_set_visc(const Domain &domain, const Grid &G, const VerticalGrid &G
     }
   }
 
+  // The options of the bottom boundary layer in the form the kernel takes.
+  // CDRAG_MAP, BBL_USE_EOS, BBL_USE_TIDAL_BG and CHANNEL_DRAG are fatal above,
+  // so their options are off. Of the channel drag options, only those read
+  // here are set; the others keep 0 or false. RiNo_mix is off without the
+  // shear mixing, as ADIABATIC must be true.
+  BBL_opts_CS_C &opts = sv.BBL_opts;
+  opts.Hbbl = sv.Hbbl;
+  opts.dz_bbl = sv.dz_bbl;
+  opts.cdrag = sv.cdrag;
+  opts.c_Smag = 0.0;
+  opts.drag_bg_vel = sv.drag_bg_vel;
+  opts.BBL_thick_min = sv.BBL_thick_min;
+  opts.KV_BBL_min = sv.Kv_BBL_min;
+  opts.bottomdragmap = false;
+  opts.body_force_drag = sv.body_force_drag;
+  opts.BBL_use_EOS = false;
+  opts.linear_drag = sv.linear_drag;
+  opts.Channel_drag = channel_drag;
+  opts.Chan_drag_max_vol = Chan_drag_max_vol;
+  // defer: G%Z_ref, which MOM6 subtracts here and is 0 at its default.
+  opts.channel_break_depth = shelfbreak_depth;
+  opts.correct_BBL_bounds = sv.correct_BBL_bounds;
+  opts.RiNo_mix = false;
+  opts.tideampfac2 = 0.0;
+  opts.concave_trigonometric_L = false;
+  opts.answer_date = sv.answer_date;
+  opts.BBL_use_tidal_bg = false;
+
+  {
+    amrex::Gpu::DeviceVector<amrex::Real> Rlay(GV.Rlay().size());
+    amrex::Gpu::copy(amrex::Gpu::hostToDevice, GV.Rlay().begin(), GV.Rlay().end(), Rlay.begin());
+    amrex::Gpu::streamSynchronize();
+    sv.Rlay = std::move(Rlay);
+  }
+
   return sv;
 }
 
 void SetVisc::set_viscous_BBL(const amrex::MultiFab &u, const amrex::MultiFab &v,
-                              const amrex::MultiFab &h, ViscFields & /*visc*/) const {
+                              const amrex::MultiFab &h, ViscFields &visc) const {
   // MOM6 reads the velocities and thicknesses one point into the halo.
   check_field(u, Stagger::XFace, 1, "set_viscous_BBL", "u");
   check_field(v, Stagger::YFace, 1, "set_viscous_BBL", "v");
   check_field(h, Stagger::Cell, 1, "set_viscous_BBL", "h");
 
-  // todo: call the kernel of MOM6's set_viscous_BBL once it is ported. It
-  //       sets bbl_thick_u/v, kv_bbl_u/v, ustar_BBL and BBL_meanKE_loss in
-  //       visc, and Ray_u/v with DRAG_AS_BODY_FORCE, and reads the open
-  //       interface fractions of pbv. The call would look like this:
-  //
-  // for (amrex::MFIter mfi(h); mfi.isValid(); ++mfi) {
-  //   MOM::set_viscous_bbl_tr(mfi.validbox(), mom_const_array(u, mfi),
-  //                           mom_const_array(v, mfi), mom_const_array(h, mfi),
-  //                           /* the grid and pbv fields, GV and the options */,
-  //                           mom_array(visc.bbl_thick_u, mfi), ...);
-  // }
+  if (!bottomdraglaw) return;
+
+  // The vertical extent of the layers [Z ~> m], one point into the halo.
+  amrex::MultiFab dz(h.boxArray(), h.DistributionMap(), 1, h.nGrowVect());
+  for (amrex::MFIter mfi(h); mfi.isValid(); ++mfi) {
+    MOM::thickness_to_dz_3d(mom_grow(mfi.validbox(), 1, 1), mom_const_array(h, mfi),
+                            mom_array(dz, mfi), /*spv_avg=*/amrex::Array4<const amrex::Real>{},
+                            /*boussinesq=*/true, GV.H_to_Z(), GV.H_to_RZ(), /*has_spv=*/false);
+  }
+
+  // The coordinate-density reference pressure [R L2 T-2 ~> Pa]. MOM6's
+  // default, which only an equation of state reads.
+  const amrex::Real P_Ref = 2.0e7;
+  // There is no equation of state (form_of_EOS = 0).
+  const EOS_C EOS{};
+  const amrex::Array4<const amrex::Real> Rlay_a(
+      Rlay.data(), amrex::Dim3{0, 0, 0}, amrex::Dim3{static_cast<int>(Rlay.size()), 1, 1}, 1);
+  // The arguments that are absent here: T, S, the surface pressure and the
+  // specific volume without an equation of state, cdrag_u/v without
+  // CDRAG_MAP, tideamp without BBL_USE_TIDAL_BG, bbl_u/v without their
+  // diagnostics, and the open layer widths, which only CHANNEL_DRAG reads.
+  const amrex::Array4<const amrex::Real> none{};
+  const amrex::Array4<amrex::Real> bbl_u{}, bbl_v{};
+
+  // The loop doesn't use tiling, because the kernel extends its loops into the
+  // halo itself.
+  for (amrex::MFIter mfi(h); mfi.isValid(); ++mfi) {
+    // The h-point box of the whole column, [isc:iec, jsc:jec, 1:nz]. h is an
+    // h field, so its boxes already use MOM6's numbering.
+    const amrex::Box bxH0 = mfi.validbox();
+    // The B-grid-index box of the whole column, [IscB:IecB, JscB:JecB, 1:nz].
+    const amrex::Box bxQ0 = mom_grow(bxH0, 1, 0);
+
+    MOM::set_viscous_BBL_TR(
+        bxH0, bxQ0, mom_const_array(u, mfi), mom_const_array(v, mfi), mom_const_array(h, mfi),
+        mom_const_array(dz, mfi), /*T=*/none, /*S=*/none, /*p_surf=*/none, /*SpV_avg=*/none, P_Ref,
+        EOS, mom_array_or_empty(visc.Ray_u, mfi), mom_array_or_empty(visc.Ray_v, mfi),
+        mom_array(visc.bbl_thick_u, mfi), mom_array(visc.bbl_thick_v, mfi),
+        mom_array(visc.kv_bbl_u, mfi), mom_array(visc.kv_bbl_v, mfi),
+        mom_const_array(G.CoriolisBu(), mfi), mom_const_array(G.bathyT(), mfi),
+        mom_const_array(G.mask2dCu(), mfi), mom_const_array(G.mask2dCv(), mfi),
+        mom_const_array(G.mask2dT(), mfi), mom_const_array(G.dx_Cv(), mfi),
+        mom_const_array(G.dy_Cu(), mfi),
+        // The planet's radius, which the kernel does not read.
+        /*Rad_Earth_L=*/0.0, GV.Angstrom_H(), GV.Angstrom_Z(), GV.H_subroundoff(),
+        GV.dZ_subroundoff(), GV.H_to_RZ(), GV.RZ_to_H(), GV.m_to_H(), GV.g_Earth(),
+        // g_Earth in Z2 T-2 units, and the length conversions, are 1 or
+        // g_Earth without unit scaling.
+        /*g_Earth_Z_T2=*/GV.g_Earth(), GV.nk_rho_varies(), GV.nkml(), /*L_to_m=*/1.0,
+        /*L_to_Z=*/1.0, /*Z_to_m=*/1.0, BBL_opts, /*cdrag_u=*/none, /*cdrag_v=*/none,
+        /*tideamp=*/none, Rlay_a, bbl_u, bbl_v, /*debug=*/false, /*OBC=*/nullptr,
+        mom_const_array(pbv.por_face_areaU, mfi), mom_const_array(pbv.por_face_areaV, mfi),
+        /*por_layer_widthU=*/none, /*por_layer_widthV=*/none);
+  }
 }
 
 void SetVisc::set_viscous_ML(const amrex::MultiFab & /*u*/, const amrex::MultiFab & /*v*/,

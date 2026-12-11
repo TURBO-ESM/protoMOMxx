@@ -26,6 +26,7 @@ Grid::Grid(GridFields &&fields)
   check_created(fields_.dyT, "dyT");
   check_created(fields_.areaT, "areaT");
   check_created(fields_.bathyT, "bathyT");
+  check_created(fields_.meanSL, "meanSL");
   check_created(fields_.mask2dT, "mask2dT");
   check_created(fields_.IdxT, "IdxT");
   check_created(fields_.IdyT, "IdyT");

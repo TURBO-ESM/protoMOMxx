@@ -70,6 +70,43 @@ public:
   /// @return The subroundoff thickness.
   amrex::Real H_subroundoff() const { return H_subroundoff_; }
 
+  /// @brief A height so small that adding it to a height of Angstrom_Z or
+  /// 1e-17 m or more doesn't change it [Z ~> m]. The height equivalent of
+  /// H_subroundoff.
+  /// @return The subroundoff height.
+  amrex::Real dZ_subroundoff() const { return dZ_subroundoff_; }
+
+  /// @brief Converts thickness units to the units of depth [Z H-1 ~> 1 or m3 kg-1].
+  /// @return The thickness-to-depth conversion factor.
+  amrex::Real H_to_Z() const { return H_to_Z_; }
+
+  /// @brief Converts depth units to thickness units [H Z-1 ~> 1 or kg m-3].
+  /// @return The depth-to-thickness conversion factor.
+  amrex::Real Z_to_H() const { return Z_to_H_; }
+
+  /// @brief Converts thickness units to the units of mass per unit area
+  /// [R Z H-1 ~> kg m-3 or 1].
+  /// @return The thickness-to-mass conversion factor.
+  amrex::Real H_to_RZ() const { return H_to_RZ_; }
+
+  /// @brief Converts mass per unit area to thickness units [H R-1 Z-1 ~> m3 kg-1 or 1].
+  /// @return The mass-to-thickness conversion factor.
+  amrex::Real RZ_to_H() const { return RZ_to_H_; }
+
+  /// @brief Converts meters to thickness units [H m-1 ~> 1 or kg m-3].
+  /// @return The meter-to-thickness conversion factor.
+  amrex::Real m_to_H() const { return m_to_H_; }
+
+  /// @brief The number of layers at the top where the density does not track
+  /// any target density.
+  /// @return The number of variable-density layers.
+  int nk_rho_varies() const { return nk_rho_varies_; }
+
+  /// @brief The number of layers at the top that are treated as parts of a
+  /// homogeneous region.
+  /// @return The number of mixed layer layers.
+  int nkml() const { return nkml_; }
+
   /// @brief Reduced gravity across each interface [L2 Z-1 T-2 ~> m s-2].
   /// The bottom value (index nk) does not matter physically and is set only
   /// to avoid an uninitialized value in output, as in MOM6.
@@ -90,6 +127,14 @@ private:
   amrex::Real Angstrom_Z_ = 0.0;      ///< The minimum layer thickness [Z ~> m].
   amrex::Real Angstrom_H_ = 0.0;      ///< The minimum layer thickness [H ~> m or kg m-2].
   amrex::Real H_subroundoff_ = 0.0;   ///< A negligible thickness [H ~> m or kg m-2].
+  amrex::Real dZ_subroundoff_ = 0.0;  ///< A negligible height [Z ~> m].
+  amrex::Real H_to_Z_ = 0.0;          ///< Thickness to depth [Z H-1 ~> 1 or m3 kg-1].
+  amrex::Real Z_to_H_ = 0.0;          ///< Depth to thickness [H Z-1 ~> 1 or kg m-3].
+  amrex::Real H_to_RZ_ = 0.0;         ///< Thickness to mass per area [R Z H-1 ~> kg m-3 or 1].
+  amrex::Real RZ_to_H_ = 0.0;         ///< Mass per area to thickness [H R-1 Z-1 ~> m3 kg-1 or 1].
+  amrex::Real m_to_H_ = 0.0;          ///< Meters to thickness [H m-1 ~> 1 or kg m-3].
+  int nk_rho_varies_ = 0;             ///< Number of variable-density layers at the top.
+  int nkml_ = 0;                      ///< Number of mixed layer layers at the top.
   std::vector<amrex::Real> g_prime_;  ///< Interface reduced gravities (nk+1) [L2 Z-1 T-2 ~> m s-2].
   std::vector<amrex::Real> Rlay_;     ///< Layer target densities (nk) [R ~> kg m-3].
 };
