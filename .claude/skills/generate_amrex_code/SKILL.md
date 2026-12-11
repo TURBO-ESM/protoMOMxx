@@ -31,12 +31,12 @@ Usage: /generate_amrex_code <function-name> [<mom6-directory>] [--work_dir <path
 Produce the C++/AMReX side of a bridge for a MOM6 Fortran subroutine
 inside a TURBO-ESM/protoMOMxx checkout. Writes (or extends) three layers:
 
-  - src/mom_kernels/<module>_kernel.hpp   pointwise device primitives
+  - src/mom_kernels/<group>/<module>_kernel.hpp   pointwise device primitives
                                           (stencil-free kernel bodies, and
                                           ported per-point helper procedures)
-  - src/mom_kernels/<module>.{hpp,cpp}    box-level AMReX kernel in
+  - src/mom_kernels/<group>/<module>.{hpp,cpp}    box-level AMReX kernel in
                                           namespace MOM
-  - src/mom_kernels/turbotmp_<module>_bridge.{h,cpp}
+  - src/mom_kernels/turbotmp/turbotmp_<module>_bridge.{h,cpp}
                                           extern "C" marshalling bridge
 
 Reuses src/mom_kernels/turbotmp/turbotmp_helper.{hpp,cpp}; extends it
@@ -127,11 +127,17 @@ global preference described in Step 12.
 1. **Bridge prefix** — default to whatever existing
    `turbotmp_*_bridge` declarations under `<work-dir>/src/mom_kernels` use; otherwise
    `turbotmp_`.
-2. **Host C++ module name** (`<module>`) — lowercase the Fortran host
+2. **Group directory** (`<group>`) — the directory of the Fortran
+   source under MOM6's `src/` (`core`, `equation_of_state`, `framework`,
+   `parameterizations/lateral`, `parameterizations/vertical`, ...), which
+   `src/mom_kernels/` mirrors. Kernel files go in
+   `src/mom_kernels/<group>/`; bridge files always go in
+   `src/mom_kernels/turbotmp/`. See lessons.md §1.
+3. **Host C++ module name** (`<module>`) — lowercase the Fortran host
    module that owns `$0` (e.g. `MOM_continuity_PPM` →
    `mom_continuity_ppm`). If a bridge file for `<module>` already
    exists, **append** to it; do not create a second file.
-3. **Pointwise factor** — yes if the kernel is stencil-free per cell
+4. **Pointwise factor** — yes if the kernel is stencil-free per cell
    (its inner loop body reads only `(i,j,k)`); no if it uses a
    stencil (`(i, j±1, k)` etc.). Controls whether Step 5 produces a
    `*_point` primitive. The Fortran source captured in Step 3 is
@@ -222,7 +228,7 @@ holds the template or rationale.
    `Loaded body from <path>:<lineS>-<lineE> (NN lines).` or
    `Loaded body from user paste (NN lines).`
 
-   Then re-evaluate "Settle these decisions" #3 (pointwise factor):
+   Then re-evaluate "Settle these decisions" #4 (pointwise factor):
    if the captured body reads any neighbour index (`j-1`, `j+1`,
    etc.), set the factor to `no` and record the change. If the body
    is purely `(i,j,k)`-local, keep `yes`.
@@ -248,8 +254,8 @@ holds the template or rationale.
    the absence but continue — Step 11 will skip the replay and
    record "AMReX-mode replay deferred" in Step 12.
 
-### 5. Pointwise primitive in `src/mom_kernels/<module>_kernel.hpp`
-   Skip if "Settle these decisions" #3 (as confirmed at the end of
+### 5. Pointwise primitive in `src/mom_kernels/<group>/<module>_kernel.hpp`
+   Skip if "Settle these decisions" #4 (as confirmed at the end of
    Step 3) said "no pointwise factor". Otherwise add
    `MOM::<lowercased_$0>_point(...)` per lessons.md §5, porting the
    Fortran inner loop body captured in Step 3 verbatim (preserve
@@ -258,7 +264,7 @@ holds the template or rationale.
 
    Separately, and even when the kernel is not stencil-free, port every
    per-point helper procedure the Fortran body calls (Settle these
-   decisions #3) as its own `_point` device function, one-to-one with the
+   decisions #4) as its own `_point` device function, one-to-one with the
    Fortran helpers and in the same arithmetic order, per lessons.md §5.1.
    Settle once per helper family how stencil values are passed (a small
    local array, or the `Array4` plus the point's indices) and record it
@@ -272,7 +278,7 @@ holds the template or rationale.
    (e.g. `thickness_to_dz_3d_boussinesq_point` /
    `thickness_to_dz_3d_nonboussinesq_point`). See lessons.md §5 and §7 #9.
 
-### 6. Box-level AMReX kernel in `src/mom_kernels/<module>.{hpp,cpp}`
+### 6. Box-level AMReX kernel in `src/mom_kernels/<group>/<module>.{hpp,cpp}`
    Add `MOM::<lowercased_$0>(...)` per lessons.md §4. The body of the
    `ParallelFor` lambda is either a one-line call to the `*_point`
    primitive from Step 5 (stencil-free case) or a direct port of the
@@ -339,7 +345,7 @@ holds the template or rationale.
    it to `_point` helpers, file-local templates or the bridge
    (lessons.md §7 #17).
 
-### 7. Bridge header in `src/mom_kernels/turbotmp_<module>_bridge.h`
+### 7. Bridge header in `src/mom_kernels/turbotmp/turbotmp_<module>_bridge.h`
    First-time creation: start with `#include "turbotmp_bridge_c_types.h"`
    (do **not** re-define `RealArray_C` / `Box_C` — they live in that shared
    file, which is TIM's `tim/cpp/turbotmp_bridge_c_types.h`, reached
@@ -355,7 +361,7 @@ holds the template or rationale.
    suffix in the declaration here, matching the `.cpp` implementation —
    see lessons.md §3.
 
-### 8. Bridge implementation in `src/mom_kernels/turbotmp_<module>_bridge.cpp`
+### 8. Bridge implementation in `src/mom_kernels/turbotmp/turbotmp_<module>_bridge.cpp`
    Implement the new prototype following the **7-step marshalling
    pattern** in lessons.md §3 (build `Box` with `turbotmp::to_box`,
    `make_array4(X_HOST)` each array, which sizes it by `shape[]` **and
@@ -374,9 +380,11 @@ holds the template or rationale.
 
 ### 10. Wire into the build
    In `<work-dir>/src/mom_kernels/CMakeLists.txt`, add a new kernel
-   `<module>.cpp` to the `mom_kernels` target's sources alongside the
-   existing `mom_continuity_ppm.cpp`, add a new
-   `turbotmp_<module>_bridge.cpp` to the `mom_bridge` target's sources
+   `<group>/<module>.cpp` to the `mom_kernels` target's sources alongside
+   the existing `core/mom_continuity_ppm.cpp`, add a new
+   `${mom_turbotmp_dir}/turbotmp_<module>_bridge.cpp` to the `mom_bridge`
+   target's sources (and, if `<group>` is a new directory, add it to the
+   `mom_kernels` include directories, lessons.md §1)
    (never add kernel sources to `mom_bridge` — it links `mom_kernels`
    instead of recompiling them), and add each new `.cpp` to the CUDA
    `LANGUAGE` source-properties list in the same file. A new

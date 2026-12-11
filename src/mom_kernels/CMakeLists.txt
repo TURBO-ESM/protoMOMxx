@@ -22,6 +22,9 @@ if(NOT TARGET AMReX::amrex_3d)
     find_package(AMReX REQUIRED)
 endif()
 
+# The sources are grouped as in MOM6's src/: core, equation_of_state,
+# framework and parameterizations/{lateral,vertical}. turbotmp/ holds the
+# temporary Fortran<->C++ layer: the extern "C" bridges and their helpers.
 set(mom_turbotmp_dir ${CMAKE_CURRENT_SOURCE_DIR}/turbotmp)
 
 # Settings shared by every target built from these sources.
@@ -43,27 +46,53 @@ endfunction()
 # The AMReX kernels in namespace MOM. Their headers include only AMReX, so this
 # target needs nothing from TIM.
 add_library(mom_kernels STATIC
-    mom_continuity_ppm.cpp
-    mom_interface_heights.cpp
-    mom_coriolisadv.cpp
-    mom_vert_friction.cpp
-    mom_hor_visc.cpp
+    core/mom_continuity_ppm.cpp
+    core/mom_interface_heights.cpp
+    core/mom_coriolisadv.cpp
+    parameterizations/vertical/mom_vert_friction.cpp
+    parameterizations/lateral/mom_hor_visc.cpp
+    equation_of_state/mom_eos_linear.cpp
+    equation_of_state/mom_eos_wright.cpp
+    equation_of_state/mom_eos_wright_full.cpp
+    equation_of_state/mom_eos_wright_red.cpp
+    core/mom_density_integrals.cpp
+    core/mom_pressureforce_mont.cpp
+    parameterizations/lateral/mom_tidal_forcing.cpp
+    equation_of_state/mom_eos.cpp
+    core/mom_pressureforce_fv.cpp
+    core/mom_pressureforce.cpp
+    parameterizations/vertical/mom_set_viscosity.cpp
 )
 add_library(protoMOMxx::mom_kernels ALIAS mom_kernels)
 mom_cpp_configure(mom_kernels)
 # Build-tree only: the kernel headers are not part of the installed surface.
 target_include_directories(mom_kernels PUBLIC
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>)
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/core>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/equation_of_state>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/framework>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/parameterizations/lateral>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/parameterizations/vertical>)
 
 # The extern "C" bridges MOM6 calls from its `#ifdef _TIM` branches (e.g.
 # src/core/MOM_continuity_PPM.F90). turbotmp_helper is used only by the bridges.
 if(PROTOMOM_MOM_BRIDGE)
     add_library(mom_bridge STATIC
-        turbotmp_mom_continuity_ppm_bridge.cpp
-        turbotmp_mom_interface_heights_bridge.cpp
-        turbotmp_mom_coriolisadv_bridge.cpp
-        turbotmp_mom_vert_friction_bridge.cpp
-        turbotmp_mom_hor_visc_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_continuity_ppm_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_interface_heights_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_coriolisadv_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_vert_friction_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_hor_visc_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_eos_linear_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_full_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_red_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_density_integrals_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_mont_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_tidal_forcing_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_eos_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_fv_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_set_viscosity_bridge.cpp
         ${mom_turbotmp_dir}/turbotmp_helper.cpp
     )
     add_library(protoMOMxx::mom_bridge ALIAS mom_bridge)
@@ -74,7 +103,6 @@ if(PROTOMOM_MOM_BRIDGE)
         PUBLIC  TIM::tim
         PRIVATE mom_kernels)
     target_include_directories(mom_bridge PUBLIC
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}>
         $<BUILD_INTERFACE:${mom_turbotmp_dir}>
         $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/protoMOMxx>)
 
@@ -93,27 +121,60 @@ if(PROTOMOM_MOM_BRIDGE)
         # kernel headers and turbotmp_helper.hpp are implementation headers
         # reached only from the .cpp files, so they are not installed.
         install(FILES
-            turbotmp_mom_continuity_ppm_bridge.h
-            turbotmp_mom_interface_heights_bridge.h
-            turbotmp_mom_grid_c_types.h
-            turbotmp_mom_coriolisadv_bridge.h
-            turbotmp_mom_vert_friction_bridge.h
-            turbotmp_mom_hor_visc_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_continuity_ppm_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_interface_heights_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_grid_c_types.h
+            ${mom_turbotmp_dir}/turbotmp_mom_coriolisadv_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_vert_friction_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_hor_visc_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_eos_linear_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_full_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_red_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_density_integrals_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_mont_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_tidal_forcing_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_eos_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_fv_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_set_viscosity_bridge.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/protoMOMxx)
     endif()
 endif()
 
 set(mom_cpp_sources
-    mom_continuity_ppm.cpp
-    mom_interface_heights.cpp
-    turbotmp_mom_continuity_ppm_bridge.cpp
-    turbotmp_mom_interface_heights_bridge.cpp
-    mom_coriolisadv.cpp
-    turbotmp_mom_coriolisadv_bridge.cpp
-    mom_vert_friction.cpp
-    turbotmp_mom_vert_friction_bridge.cpp
-    mom_hor_visc.cpp
-    turbotmp_mom_hor_visc_bridge.cpp
+    core/mom_continuity_ppm.cpp
+    core/mom_interface_heights.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_continuity_ppm_bridge.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_interface_heights_bridge.cpp
+    core/mom_coriolisadv.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_coriolisadv_bridge.cpp
+    parameterizations/vertical/mom_vert_friction.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_vert_friction_bridge.cpp
+    parameterizations/lateral/mom_hor_visc.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_hor_visc_bridge.cpp
+    equation_of_state/mom_eos_linear.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_eos_linear_bridge.cpp
+    equation_of_state/mom_eos_wright.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_bridge.cpp
+    equation_of_state/mom_eos_wright_full.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_full_bridge.cpp
+    equation_of_state/mom_eos_wright_red.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_eos_wright_red_bridge.cpp
+    core/mom_density_integrals.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_density_integrals_bridge.cpp
+    core/mom_pressureforce_mont.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_mont_bridge.cpp
+    parameterizations/lateral/mom_tidal_forcing.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_tidal_forcing_bridge.cpp
+    equation_of_state/mom_eos.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_eos_bridge.cpp
+    core/mom_pressureforce_fv.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_fv_bridge.cpp
+    core/mom_pressureforce.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_bridge.cpp
+    parameterizations/vertical/mom_set_viscosity.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_set_viscosity_bridge.cpp
     ${mom_turbotmp_dir}/turbotmp_helper.cpp
 )
 
