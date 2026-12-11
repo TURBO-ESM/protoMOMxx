@@ -102,12 +102,12 @@ VerticalGrid::VerticalGrid(RuntimeParams &params) {
     logger::fatal("VerticalGrid: ANGSTROM must be non-negative.");
   }
 
-  // defer: the rest of verticalGridInit. H_RESCALE_POWER with the
-  //        thickness-unit conversion factor family (H_to_m, Z_to_H, ...)
-  //        and dZ_subroundoff, which will be implemented with the
-  //        thickness/units layer, and the mixed-layer layer counts
-  //        (nkml, nk_rho_varies), which will be implemented with the bulk
-  //        mixed layer.
+  // defer: the rest of verticalGridInit. H_RESCALE_POWER and H_TO_M with the
+  //        rest of the thickness-unit conversion factors (H_to_m, H_to_Pa,
+  //        ...), which will be implemented with the thickness/units layer,
+  //        and the mixed-layer layer counts (nkml, nk_rho_varies), which will
+  //        be implemented with the bulk mixed layer. Both counts stay at
+  //        MOM6's default of 0 until then.
 
   params.get("NK", nk_,
              {.desc = "The number of model layers.",
@@ -130,6 +130,19 @@ VerticalGrid::VerticalGrid(RuntimeParams &params) {
   // MOM6 sets GV%H_subroundoff = 1e-20 * max(GV%Angstrom_H, GV%m_to_H*1e-17),
   // where m_to_H is 1 for the same reason as above.
   H_subroundoff_ = 1e-20 * std::max(Angstrom_H_, 1e-17);
+  // MOM6 sets GV%dZ_subroundoff = 1e-20 * max(GV%Angstrom_Z, US%m_to_Z*1e-17).
+  dZ_subroundoff_ = 1e-20 * std::max(Angstrom_Z_, 1e-17);
+
+  // MOM6's Boussinesq conversion factors, at H_to_m = 1 and no unit scaling:
+  // GV%H_to_Z = GV%H_to_m * US%m_to_Z, GV%Z_to_H = US%Z_to_m * GV%m_to_H,
+  // GV%m_to_H = 1 / GV%H_to_m, and with GV%H_to_kg_m2 = Rho0 * GV%H_to_m,
+  // GV%H_to_RZ = GV%H_to_kg_m2 * US%kg_m3_to_R * US%m_to_Z and
+  // GV%RZ_to_H = GV%kg_m2_to_H * US%R_to_kg_m3 * US%Z_to_m.
+  H_to_Z_ = 1.0;
+  Z_to_H_ = 1.0;
+  m_to_H_ = 1.0;
+  H_to_RZ_ = Rho0_;
+  RZ_to_H_ = 1.0 / Rho0_;
 
   // defer: the diagnosed MAXIMUM_DEPTH (MOM6's diagnoseMaximumDepth)
   params.get("MAXIMUM_DEPTH", max_depth_,

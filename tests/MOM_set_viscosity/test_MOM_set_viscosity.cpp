@@ -1,8 +1,9 @@
 // Tests for the setup of the vertical viscosities,
 // src/parameterizations/vertical/MOM_set_viscosity.cpp.
 //
-// set_viscous_BBL is a stub until its kernel is ported, so these tests cover
-// the setup: the fields it creates and the checks on the fields it reads.
+// These tests cover the setup: the fields it creates and the checks on the
+// fields set_viscous_BBL reads. The set_viscous_BBL kernel itself is tested
+// against Fortran captures in tests/test_mom.
 
 #include <filesystem>
 #include <string>

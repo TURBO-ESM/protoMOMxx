@@ -3,12 +3,14 @@
 /// @brief The finite volume pressure gradient acceleration, which integrates
 ///        the pressure analytically across each layer (Adcroft et al., 2008).
 
+#include <AMReX_GpuContainers.H>
 #include <AMReX_MultiFab.H>
 #include <AMReX_REAL.H>
 
 #include "MOM_file_parser.hpp"
 #include "MOM_grid.hpp"
 #include "MOM_vertical_grid.hpp"
+#include "mom_pressureforce_fv.hpp"
 
 namespace MOM {
 
@@ -32,12 +34,19 @@ struct PressureForceFV {
   /// acceleration, which scales the surface pressure gradient [nondim].
   amrex::Real GFS_scale = 1.0;
 
+  /// The options in the form the kernel takes, set from the ones above and
+  /// the other options read by make_pressure_force_FV.
+  PF_FV_opts_CS_C opts{};
+  /// The target coordinate value (potential density) of each layer, on the
+  /// device [R ~> kg m-3].
+  amrex::Gpu::DeviceVector<amrex::Real> Rlay;
+  /// The reduced gravity at each interface, on the device [L2 Z-1 T-2 ~> m s-2].
+  amrex::Gpu::DeviceVector<amrex::Real> g_prime;
+
   /// @brief Compute the pressure gradient acceleration in Boussinesq mode.
   /// The analogue of MOM6's PressureForce_FV_Bouss without an equation of
   /// state, an atmospheric pressure, or the outputs for the barotropic solver
   /// (pbce, eta).
-  ///
-  /// For now it is a stub that sets PFu and PFv to 0.
   /// @param h The layer thickness [H ~> m], at h points.
   /// @param PFu The zonal acceleration [L T-2 ~> m s-2], at u points.
   /// @param PFv The meridional acceleration [L T-2 ~> m s-2], at v points.
@@ -52,7 +61,8 @@ struct PressureForceFV {
 /// @param G The horizontal grid.
 /// @param GV The vertical grid.
 /// @param params Runtime parameters.
-/// @return The module, referring to G and GV.
+/// @return The module, referring to G and GV, with device copies of the
+///         layer densities and reduced gravities.
 /// @throws logger::FatalError if TIDES, CALCULATE_SAL, USE_EOS or
 ///         USE_STANLEY_PGF is true, which are not implemented yet.
 PressureForceFV make_pressure_force_FV(const Grid &G, const VerticalGrid &GV,

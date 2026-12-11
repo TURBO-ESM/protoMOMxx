@@ -2,6 +2,7 @@
 // its setup and one time step. Both need the grids, which live on the infra
 // layer, hence the main() below.
 
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <string>
@@ -110,11 +111,21 @@ TEST(DynUnsplitRK2Test, HaloNarrowerThanCoriolisStencilIsFatal) {
 }
 
 // One step from double_gyre's state at rest, on one box and on six. Without
-// wind every force term is 0, and the pressure force is still a stub, so the
-// state stays at rest and h doesn't change. This checks that the step runs,
+// wind, the only force is the pressure gradient. It is 0 where the interfaces
+// are flat, but not exactly 0 where the lower layer vanishes over the spoon
+// topography and its interfaces follow the bottom, so the state moves only
+// slightly: about 3e-8 m s-1 after one step. This checks that the step runs,
 // including its halo exchanges and the continuity call that updates h in
-// place.
-TEST(DynUnsplitRK2Test, StateAtRestStaysAtRest) {
+// place, and that the pressure force at rest stays small. The test
+// WindDrivenStepsSameOnSixBoxesAsOnOne compares the two decompositions.
+TEST(DynUnsplitRK2Test, StateAtRestStaysNearRest) {
+  // Bounds well above the motion at rest, and well below what a wrong
+  // pressure force would give over one step [L T-1 ~> m s-1] and [H ~> m].
+  constexpr amrex::Real max_velocity = 1.0e-6;
+  constexpr amrex::Real max_dh = 1.0e-12;
+  // A bound well below that motion, which stays exactly 0 without a pressure
+  // force [L T-1 ~> m s-1].
+  constexpr amrex::Real min_velocity = 1.0e-10;
   for (const int n_boxes : {1, 6}) {
     MOM::RuntimeParams params(double_gyre_input());
     const MOM::Domain whole = MOM::make_domain(params);
@@ -139,11 +150,10 @@ TEST(DynUnsplitRK2Test, StateAtRestStaysAtRest) {
 
     dyn.step(state, visc, /*dt=*/300.0, forces, /*x_first=*/true);
 
-    EXPECT_EQ(max_difference(state.h, h_start), 0.0) << n_boxes << " boxes";
-    EXPECT_EQ(max_abs(state.u), 0.0) << n_boxes << " boxes";
-    EXPECT_EQ(max_abs(state.v), 0.0) << n_boxes << " boxes";
-    EXPECT_EQ(max_abs(state.uhtr), 0.0) << n_boxes << " boxes";
-    EXPECT_EQ(max_abs(state.vhtr), 0.0) << n_boxes << " boxes";
+    EXPECT_LT(max_difference(state.h, h_start), max_dh) << n_boxes << " boxes";
+    EXPECT_LT(max_abs(state.u), max_velocity) << n_boxes << " boxes";
+    EXPECT_LT(max_abs(state.v), max_velocity) << n_boxes << " boxes";
+    EXPECT_GT(std::max(max_abs(state.u), max_abs(state.v)), min_velocity) << n_boxes << " boxes";
   }
 }
 

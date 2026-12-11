@@ -97,6 +97,16 @@ inline amrex::Array4<const amrex::Real> mom_const_array_or_empty(const amrex::Mu
   return mf.empty() ? amrex::Array4<const amrex::Real>{} : mom_const_array(mf, mfi);
 }
 
+/// @brief The view of one box of a field that may not exist, or an empty
+/// view if the field was not created; the writable counterpart of
+/// mom_const_array_or_empty.
+/// @param mf The field, which may be empty (default-constructed).
+/// @param mfi The box; see mom_array.
+/// @return The view of the box's data, or an empty view.
+inline amrex::Array4<amrex::Real> mom_array_or_empty(amrex::MultiFab &mf, const amrex::MFIter &mfi) {
+  return mf.empty() ? amrex::Array4<amrex::Real>{} : mom_array(mf, mfi);
+}
+
 /// @brief The box to loop over when indexing a view.
 ///
 /// A box from the storage, e.g. MFIter::validbox() of a u field, uses the

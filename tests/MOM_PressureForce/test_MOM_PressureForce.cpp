@@ -1,8 +1,8 @@
 // Tests for the pressure gradient acceleration, src/core/MOM_PressureForce.cpp
 // and src/core/MOM_PressureForce_FV.cpp.
 //
-// The finite volume form is a stub until its kernel is ported, so these tests
-// cover the setup and the checks on the fields.
+// These tests cover the setup and the checks on the fields. The finite volume
+// kernel itself is tested against Fortran captures in tests/test_mom.
 
 #include <filesystem>
 #include <string>

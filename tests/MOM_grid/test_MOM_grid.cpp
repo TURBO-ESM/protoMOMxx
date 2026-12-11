@@ -47,6 +47,8 @@ MOM::Grid make_spherical_grid(const MOM::Domain &domain, const MOM::GridExtents 
                               const std::string &topo_config,
                               const std::optional<double> mask_depth = std::nullopt) {
   MOM::GridFields fields = MOM::spherical_grid_fields(domain, extents);
+  fields.meanSL = domain.make_h_field({.nk = 1});
+  fields.meanSL.setVal(0.0);
   const MOM::TopoSpec spec = {.min_depth = MINIMUM_DEPTH, .max_depth = MAXIMUM_DEPTH,
                               .mask_depth = mask_depth};
   fields.bathyT = MOM::initialize_topography_named(domain, topo_config, extents,
