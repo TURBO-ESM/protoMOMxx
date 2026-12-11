@@ -1375,7 +1375,7 @@ void PressureForce_FV_Bouss(const Box& bxH0,
             FArrayBox p0_fab(h_2d, 1, The_Async_Arena());
             Array4<Real> const p0 = p0_fab.array();
             /// The 2D compute domain for the equation of state
-            const Box EOSdom2d = box2d(Isq, Jsq + (h_bx.smallEnd(1) - h_bx.smallEnd(0)), ie+1, je+1);
+            const Box EOSdom2d = box2d(Isq, Jsq, ie+1, je+1);
             /// The pressure passed to the equation of state [R L2 T-2 ~> Pa]
             Array4<const Real> pres;
 
@@ -2067,6 +2067,7 @@ void PressureForce_FV_nonBouss(const Box& bxH0,
                                             p_bot, EOS, dza, intp_dza, intx_dza, inty_dza, p_top, CS.MassWghtInterp,
                                             CS.MassWghtInterpVanOnly, p_nonvanished);
             } else if ( CS.Recon_Scheme == 2 ) {
+                AMREX_ABORT_LOC("PressureForce_FV_nonBouss: int_spec_vol_dp_generic_ppm does not exist yet.");
                 ///  call int_spec_vol_dp_generic_ppm ( tv%T(:,:,k), T_t(:,:,k), T_b(:,:,k), &
                 ///            tv%S(:,:,k), S_t(:,:,k), S_b(:,:,k), p(:,:,K), p(:,:,K+1), &
                 ///            alpha_ref, G%HI, tv%eqn_of_state, dza(:,:,k), intp_dza(:,:,k), &

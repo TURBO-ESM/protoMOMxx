@@ -128,7 +128,7 @@ void analytic_int_density_dz(const Box& bxH0,
             }
             break;
         default:
-            break;
+            amrex::Abort("analytic_int_density_dz: No analytic integration option is available with this EOS!");
     }
 }
 
@@ -186,7 +186,7 @@ void analytic_int_specific_vol_dp(const Box& bxH0,
                                        EOS.RL2_T2_to_Pa, EOS.C_to_degC, EOS.S_to_ppt);
             break;
         default:
-            break;
+            amrex::Abort("analytic_int_specific_vol_dp: No analytic integration option is available with this EOS!");
     }
 }
 
