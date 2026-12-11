@@ -135,8 +135,9 @@ public:
   ///        write time is less than half of it away. 2 s by default, as in MOM6.
   /// @return The diagnostics, or nullopt if no write is due.
   /// @throws logger::FatalError if the energy per unit mass is a NaN or
-  ///         larger than MAX_ENERGY, or if the number of truncations is
-  ///         larger than MAXTRUNC.
+  ///         larger than MAX_ENERGY, if the number of truncations is
+  ///         larger than MAXTRUNC, or, at the first call, if the root PE
+  ///         can't open the energy file. Each is thrown on every PE.
   std::optional<EnergyStats> write_energy(const amrex::MultiFab &u, const amrex::MultiFab &v,
                                           const amrex::MultiFab &h, Time day, int n, int &ntrunc,
                                           std::optional<Duration> dt_forcing = std::nullopt);

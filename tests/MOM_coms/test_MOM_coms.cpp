@@ -160,12 +160,38 @@ TEST(ReproducingSumTest, FaceFieldIsFatal) {
   EXPECT_THROW((void)MOM::reproducing_sum(mf), MOM::logger::FatalError);
 }
 
+// On more than one PE, only the PE that holds the single box has the NaN,
+// and every PE must throw, or the PEs fall out of step in the collectives of
+// the next test.
 TEST(ReproducingSumTest, NaNIsFatal) {
   const MOM::Domain domain = make_test_domain(1);
   amrex::MultiFab mf = domain.make_h_field({.nk = 1});
   mf.setVal(1.0);
   put_nan(mf);
   EXPECT_THROW((void)MOM::reproducing_sum(mf), MOM::logger::FatalError);
+}
+
+// As NaNIsFatal, for a value too large to convert to EFP form (more than
+// about 2^154).
+TEST(ReproducingSumTest, ConversionOverflowIsFatal) {
+  const MOM::Domain domain = make_test_domain(1);
+  amrex::MultiFab mf = domain.make_h_field({.nk = 1});
+  mf.setVal(1.0e50);
+  EXPECT_THROW((void)MOM::reproducing_sum(mf), MOM::logger::FatalError);
+}
+
+// After a fatal error on one PE, the PEs are still in step: a sum that
+// follows it is collective and correct.
+TEST(ReproducingSumTest, SumAfterFatalIsInStep) {
+  const MOM::Domain domain = make_test_domain(1);
+  amrex::MultiFab mf = domain.make_h_field({.nk = 1});
+  mf.setVal(1.0);
+  put_nan(mf);
+  EXPECT_THROW((void)MOM::reproducing_sum(mf), MOM::logger::FatalError);
+
+  mf.setVal(1.0);
+  const MOM::ReproducingSum r = MOM::reproducing_sum(mf);
+  EXPECT_EQ(r.sum, static_cast<double>(ni * nj));
 }
 
 TEST(ComsTest, SumAndMaxAcrossPEs) {

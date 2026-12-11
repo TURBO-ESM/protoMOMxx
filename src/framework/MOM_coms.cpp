@@ -404,19 +404,37 @@ ReproducingSum reproducing_sum(const amrex::MultiFab &mf) {
     }
   }
 
-  if (flags.nan) logger::fatal("NaN in input field of reproducing_sum(_3d).");
-  if (std::abs(flags.max_mag) >= static_cast<double>(prec_error) * pr(0)) {
-    logger::fatal("Overflow in reproducing_sum(_3d) conversion of ",
-                  fortran_format::es(flags.max_mag, 13, 5));
-  }
-  if (flags.overflow) logger::fatal("Overflow in reproducing_sum(_3d).");
+  const bool conversion_overflow =
+      std::abs(flags.max_mag) >= static_cast<double>(prec_error) * pr(0);
 
-  // One collective sum for all the layers.
-  amrex::Vector<Long> buffer(nk * efp_digits);
+  // One collective sum for all the layers, followed by the counts of the PEs
+  // that found a NaN, a value too large to convert, or an overflow. MOM6
+  // stops on the PE that finds one, since its FATAL aborts the whole run.
+  // Here a fatal throws on the PEs that call it, so the errors are summed
+  // with the layers and all PEs throw together. A PE that threw alone would
+  // leave the others waiting in this collective, or meet them in the next
+  // one with a different message.
+  constexpr int n_flags = 3;
+  const int n_sums = nk * efp_digits;
+  amrex::Vector<Long> buffer(n_sums + n_flags);
   for (int k = 0; k < nk; ++k) {
     for (int n = 0; n < efp_digits; ++n) buffer[k * efp_digits + n] = ints_sums[k][n];
   }
+  buffer[n_sums + 0] = flags.nan ? 1 : 0;
+  buffer[n_sums + 1] = conversion_overflow ? 1 : 0;
+  buffer[n_sums + 2] = flags.overflow ? 1 : 0;
   sum_across_PEs(buffer);
+
+  if (buffer[n_sums + 0] > 0) logger::fatal("NaN in input field of reproducing_sum(_3d).");
+  if (buffer[n_sums + 1] > 0) {
+    // Every PE takes this branch, so the largest magnitude can be gathered.
+    amrex::Vector<amrex::Real> max_mag{std::abs(flags.max_mag)};
+    max_across_PEs(max_mag);
+    logger::fatal("Overflow in reproducing_sum(_3d) conversion of ",
+                  fortran_format::es(max_mag[0], 13, 5));
+  }
+  if (buffer[n_sums + 2] > 0) logger::fatal("Overflow in reproducing_sum(_3d).");
+
   for (int k = 0; k < nk; ++k) {
     for (int n = 0; n < efp_digits; ++n) ints_sums[k][n] = buffer[k * efp_digits + n];
   }

@@ -299,6 +299,28 @@ TEST(SumOutputTest, WritesOnSchedule) {
   }
 }
 
+// An energy file that can't be opened, here because a directory has its
+// name, stops the run on every PE: only the root PE opens it, and a PE that
+// didn't throw would wait in the sums of the next call.
+TEST(SumOutputTest, UnopenableEnergyFileIsFatal) {
+  SumOutputSetup s({double_gyre_input()});
+  const std::string dir = fresh_output_dir("unopenable");
+  if (MOM::is_root_pe()) std::filesystem::create_directory(dir + "/ocean.stats");
+  amrex::ParallelDescriptor::Barrier();
+  int ntrunc = 0;
+  {
+    MOM::SumOutput sum_output = s.make_sum_output(dir);
+    EXPECT_THROW((void)sum_output.write_energy(s.state.u, s.state.v, s.state.h, MOM::Time{}, 0,
+                                               ntrunc),
+                 MOM::logger::FatalError);
+  }
+
+  // The PEs are still in step: a write that follows it is collective.
+  MOM::SumOutput sum_output = s.make_sum_output(fresh_output_dir("after_unopenable"));
+  EXPECT_TRUE(
+      sum_output.write_energy(s.state.u, s.state.v, s.state.h, MOM::Time{}, 0, ntrunc).has_value());
+}
+
 // More truncations than MAXTRUNC (0 in double_gyre) stop the run. Without
 // truncations, ntrunc stays 0.
 TEST(SumOutputTest, TruncationsAreFatal) {

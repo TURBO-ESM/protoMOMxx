@@ -473,6 +473,8 @@ std::optional<EnergyStats> SumOutput::write_energy(const amrex::MultiFab &u,
     fresh_water_in_EFP_ = real_to_EFP(0.0);
 
     // Reopen or create a text output file, with an explanatory header line.
+    // 1 on the root PE if the file could not be opened, 0 otherwise.
+    int open_failed = 0;
     if (is_root_pe()) {
       if (day > start_time_) {
         fileenergy_ascii_.open(energyfile_, std::ios::out | std::ios::app);
@@ -480,9 +482,8 @@ std::optional<EnergyStats> SumOutput::write_energy(const amrex::MultiFab &u,
         fileenergy_ascii_.open(energyfile_, std::ios::out | std::ios::trunc);
       }
       if (!fileenergy_ascii_) {
-        logger::fatal("write_energy: Unable to open ", energyfile_, ".");
-      }
-      if (!(day > start_time_)) {
+        open_failed = 1;
+      } else if (!(day > start_time_)) {
         // The headers without temperature and salinity, which are guarded in
         // the constructor.
         std::ostream &f = fileenergy_ascii_;
@@ -517,6 +518,12 @@ std::optional<EnergyStats> SumOutput::write_energy(const amrex::MultiFab &u,
       // defer: create or reopen the netCDF energy file (energyfile_ + ".nc"),
       //        once TIM has a netCDF writer.
     }
+    // MOM6's FATAL on the root PE aborts the whole run. Here a fatal throws
+    // on the PEs that call it, so the root PE's result is shared and all PEs
+    // throw together. Had the root PE thrown alone, the others would be left
+    // waiting in the reproducing sums below.
+    sum_across_PEs(open_failed);
+    if (open_failed > 0) logger::fatal("write_energy: Unable to open ", energyfile_, ".");
   }
 
   // The depth of each interface that has the same volume below it as the
