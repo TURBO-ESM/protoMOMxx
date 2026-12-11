@@ -17,12 +17,9 @@ void ParamTable::insert(const std::string &key, const std::string &group, ParamV
   auto norm_key = normalize(key);
 
   if (is_override) {
-    auto grp_it = table_.find(norm_group);
-    if (grp_it == table_.end() || grp_it->second.find(norm_key) == grp_it->second.end()) {
-      throw std::runtime_error("#override requires an existing key: '" +
-                               (group.empty() ? key : group + "%" + key) + "'");
-    }
-    grp_it->second[norm_key] = std::move(value);
+    // As in MOM6, an override need not follow a definition: one of a key
+    // that no earlier file sets replaces the key's default.
+    table_[norm_group][norm_key] = std::move(value);
     return;
   }
 
