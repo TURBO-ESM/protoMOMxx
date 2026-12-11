@@ -147,6 +147,30 @@ add_test(NAME test_MOM_dynamics_unsplit_RK2_mpi
                  ${MPIEXEC_PREFLAGS} $<TARGET_FILE:test_MOM_dynamics_unsplit_RK2> ${MPIEXEC_POSTFLAGS})
 set_tests_properties(test_MOM_dynamics_unsplit_RK2_mpi PROPERTIES LABELS "mpi" PROCESSORS 2)
 
+# Tests the Fortran edit descriptor formatting.
+add_executable(test_MOM_fortran_format MOM_fortran_format/test_MOM_fortran_format.cpp)
+target_link_libraries(test_MOM_fortran_format GTest::gtest_main MOM_src_framework)
+gtest_discover_tests(test_MOM_fortran_format PROPERTIES LABELS "unit")
+
+# Tests the reductions across PEs and the reproducing sums.
+add_executable(test_MOM_coms MOM_coms/test_MOM_coms.cpp)
+target_link_libraries(test_MOM_coms GTest::gtest MOM_src_framework MOM_config_src_infra)
+gtest_discover_tests(test_MOM_coms PROPERTIES LABELS "unit")
+add_test(NAME test_MOM_coms_mpi
+         COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+                 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:test_MOM_coms> ${MPIEXEC_POSTFLAGS})
+set_tests_properties(test_MOM_coms_mpi PROPERTIES LABELS "mpi" PROCESSORS 2)
+
+# Tests the integrated diagnostics (the energy file).
+add_executable(test_MOM_sum_output MOM_sum_output/test_MOM_sum_output.cpp)
+target_link_libraries(test_MOM_sum_output GTest::gtest MOM_src_diagnostics
+                      MOM_src_initialization MOM_config_src_infra)
+gtest_discover_tests(test_MOM_sum_output PROPERTIES LABELS "unit")
+add_test(NAME test_MOM_sum_output_mpi
+         COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+                 ${MPIEXEC_PREFLAGS} $<TARGET_FILE:test_MOM_sum_output> ${MPIEXEC_POSTFLAGS})
+set_tests_properties(test_MOM_sum_output_mpi PROPERTIES LABELS "mpi" PROCESSORS 2)
+
 add_subdirectory(config_src)
 
 # System/regression test: run the full protoMOMxx executable against the double_gyre example

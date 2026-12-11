@@ -1,19 +1,39 @@
 // Unit test for the Model initialization skeleton (src/core/MOM.cpp).
 //
-// A Model's only constructor argument is a RuntimeParams object, which is
-// injected by the driver. Additionally, the Model implicitly depends on
-// the infra (AMReX) layer being initialized. (Hence the main() below).
+// A Model is constructed from a RuntimeParams object, the output directory,
+// the start time and the calendar, all injected by the driver. Additionally,
+// the Model implicitly depends on the infra (AMReX) layer being initialized.
+// (Hence the main() below).
 
 #include <filesystem>
+#include <fstream>
 #include <gtest/gtest.h>
 #include <string>
+#include <vector>
+
+#include <AMReX_ParallelDescriptor.H>
 
 #include "MOM.hpp"
+#include "MOM_coms.hpp"
+#include "MOM_forcing_type.hpp"
 #include "MOM_infra.hpp"
+#include "MOM_time_manager.hpp"
 
 // Helper function to get the absolute path to the test data directory
 std::filesystem::path get_test_data_dir() {
   return std::filesystem::path(__FILE__).parent_path() / "MOM_param_files";
+}
+
+// An empty output directory for one test, shared by all ranks.
+std::string fresh_output_dir(const std::string &name) {
+  const std::filesystem::path dir =
+      std::filesystem::temp_directory_path() / ("test_MOM_model_" + name);
+  if (MOM::is_root_pe()) {
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir);
+  }
+  amrex::ParallelDescriptor::Barrier();
+  return dir.string();
 }
 
 // Check if the Model can be constructed from a RuntimeParams object.
@@ -22,7 +42,8 @@ TEST(MOMModelTest, ConstructsFromInjectedParams) {
   ASSERT_TRUE(std::filesystem::exists(test_file_path)) << "Test file " << test_file_path << " does not exist";
 
   MOM::RuntimeParams params(test_file_path.string());
-  const MOM::Model model(params);
+  const MOM::Model model(params, fresh_output_dir("constructs"), MOM::Time{},
+                         MOM::Calendar::NoCalendar);
 
   EXPECT_FALSE(model.config().split);
   EXPECT_TRUE(model.config().use_RK2);
@@ -53,8 +74,10 @@ TEST(MOMModelTest, TwoInstancesCoexist) {
   MOM::RuntimeParams params_a(params_path_a.string());
   MOM::RuntimeParams params_b(params_path_b.string());
 
-  const MOM::Model model_a(params_a);
-  const MOM::Model model_b(params_b);
+  const MOM::Model model_a(params_a, fresh_output_dir("instance_a"), MOM::Time{},
+                           MOM::Calendar::NoCalendar);
+  const MOM::Model model_b(params_b, fresh_output_dir("instance_b"), MOM::Time{},
+                           MOM::Calendar::NoCalendar);
 
   // The two instances hold independent configurations and domains.
   EXPECT_DOUBLE_EQ(model_a.config().dt, 300.0);
@@ -67,6 +90,29 @@ TEST(MOMModelTest, TwoInstancesCoexist) {
   EXPECT_FALSE(model_a.domain().reentrant_x());
   EXPECT_EQ(model_a.vertical_grid().nk(), 2);
   EXPECT_EQ(model_b.vertical_grid().nk(), 3);
+}
+
+// finish_initialization writes the energy of the initial state, and step
+// writes it again once a day (ENERGYSAVEDAYS) has passed, numbered by the
+// total count of dynamics steps (86400 s / DT = 288).
+TEST(MOMModelTest, WritesTheEnergyFile) {
+  MOM::RuntimeParams params((get_test_data_dir() / "MOM_input_test").string());
+  const std::string dir = fresh_output_dir("energy");
+  MOM::Model model(params, dir, MOM::Time{}, MOM::Calendar::NoCalendar);
+  const MOM::MechForcing forces = MOM::make_mech_forcing(model.domain());
+
+  model.finish_initialization(MOM::Time{});
+  model.step(forces, MOM::Time{}, 43200.0);   // Half a day: not due.
+  model.step(forces, MOM::Time{MOM::Duration{43200}}, 43200.0);
+
+  if (MOM::is_root_pe()) {
+    std::ifstream in(dir + "/ocean.stats");
+    std::vector<std::string> lines;
+    for (std::string line; std::getline(in, line);) lines.push_back(line);
+    ASSERT_EQ(lines.size(), 4u);  // Two header lines and two writes.
+    EXPECT_TRUE(lines[2].starts_with("     0,       0.000,     0, En ")) << lines[2];
+    EXPECT_TRUE(lines[3].starts_with("   288,       1.000,     0, En ")) << lines[3];
+  }
 }
 
 /// @brief Test-binary entry point: initialize GTest, bring up the infrastructure

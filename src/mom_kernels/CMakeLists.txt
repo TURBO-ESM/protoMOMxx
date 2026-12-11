@@ -22,9 +22,10 @@ if(NOT TARGET AMReX::amrex_3d)
     find_package(AMReX REQUIRED)
 endif()
 
-# The sources are grouped as in MOM6's src/: core, equation_of_state,
-# framework and parameterizations/{lateral,vertical}. turbotmp/ holds the
-# temporary Fortran<->C++ layer: the extern "C" bridges and their helpers.
+# The sources are grouped as in MOM6's src/: core, diagnostics,
+# equation_of_state, framework and parameterizations/{lateral,vertical}.
+# turbotmp/ holds the temporary Fortran<->C++ layer: the extern "C" bridges
+# and their helpers.
 set(mom_turbotmp_dir ${CMAKE_CURRENT_SOURCE_DIR}/turbotmp)
 
 # Settings shared by every target built from these sources.
@@ -62,12 +63,14 @@ add_library(mom_kernels STATIC
     core/mom_pressureforce_fv.cpp
     core/mom_pressureforce.cpp
     parameterizations/vertical/mom_set_viscosity.cpp
+    diagnostics/mom_sum_output.cpp
 )
 add_library(protoMOMxx::mom_kernels ALIAS mom_kernels)
 mom_cpp_configure(mom_kernels)
 # Build-tree only: the kernel headers are not part of the installed surface.
 target_include_directories(mom_kernels PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/core>
+    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/diagnostics>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/equation_of_state>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/framework>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/parameterizations/lateral>
@@ -93,6 +96,7 @@ if(PROTOMOM_MOM_BRIDGE)
         ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_fv_bridge.cpp
         ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_bridge.cpp
         ${mom_turbotmp_dir}/turbotmp_mom_set_viscosity_bridge.cpp
+        ${mom_turbotmp_dir}/turbotmp_mom_sum_output_bridge.cpp
         ${mom_turbotmp_dir}/turbotmp_helper.cpp
     )
     add_library(protoMOMxx::mom_bridge ALIAS mom_bridge)
@@ -138,6 +142,7 @@ if(PROTOMOM_MOM_BRIDGE)
             ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_fv_bridge.h
             ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_bridge.h
             ${mom_turbotmp_dir}/turbotmp_mom_set_viscosity_bridge.h
+            ${mom_turbotmp_dir}/turbotmp_mom_sum_output_bridge.h
             DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/protoMOMxx)
     endif()
 endif()
@@ -175,6 +180,8 @@ set(mom_cpp_sources
     ${mom_turbotmp_dir}/turbotmp_mom_pressureforce_bridge.cpp
     parameterizations/vertical/mom_set_viscosity.cpp
     ${mom_turbotmp_dir}/turbotmp_mom_set_viscosity_bridge.cpp
+    diagnostics/mom_sum_output.cpp
+    ${mom_turbotmp_dir}/turbotmp_mom_sum_output_bridge.cpp
     ${mom_turbotmp_dir}/turbotmp_helper.cpp
 )
 
