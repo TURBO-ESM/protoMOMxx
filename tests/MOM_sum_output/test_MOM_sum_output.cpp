@@ -27,6 +27,7 @@
 #include "MOM_state.hpp"
 #include "MOM_state_initialization.hpp"
 #include "MOM_sum_output.hpp"
+#include "MOM_test_output_dir.hpp"
 #include "MOM_time_manager.hpp"
 #include "MOM_vertical_grid.hpp"
 
@@ -40,18 +41,12 @@ std::string double_gyre_input() {
   return (test_dir().parent_path() / "double_gyre" / "MOM_input").string();
 }
 
+/// @brief This run's output directories, registered in main().
+const MOM::test_support::OutputDirs *output_dirs = nullptr;
+
 /// @brief An empty output directory for one test, shared by all ranks.
 /// @param name A name for the directory, unique among the tests.
-std::string fresh_output_dir(const std::string &name) {
-  const std::filesystem::path dir =
-      std::filesystem::temp_directory_path() / ("test_MOM_sum_output_" + name);
-  if (MOM::is_root_pe()) {
-    std::filesystem::remove_all(dir);
-    std::filesystem::create_directories(dir);
-  }
-  amrex::ParallelDescriptor::Barrier();
-  return dir.string();
-}
+std::string fresh_output_dir(const std::string &name) { return output_dirs->fresh(name); }
 
 /// @brief The domain from the parameters, split into n_boxes boxes.
 MOM::Domain make_boxed_domain(MOM::RuntimeParams &params, const int n_boxes) {
@@ -358,5 +353,8 @@ TEST(SumOutputTest, ExcessiveEnergyIsFatal) {
 int main(int argc, char **argv) {
   ::testing::InitGoogleTest(&argc, argv);
   const MOM::Infra infra(argc, argv);
+  output_dirs = static_cast<const MOM::test_support::OutputDirs *>(
+      ::testing::AddGlobalTestEnvironment(
+          new MOM::test_support::OutputDirs("test_MOM_sum_output")));
   return RUN_ALL_TESTS();
 }

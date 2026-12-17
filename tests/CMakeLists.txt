@@ -34,6 +34,11 @@ add_library(MOM_test_fatal_handler OBJECT support/MOM_test_fatal_handler.cpp)
 target_link_libraries(MOM_test_fatal_handler PRIVATE MOM_src_framework)
 link_libraries(MOM_test_fatal_handler)
 
+# Output directories, unique to each run, for the tests that write files.
+add_library(MOM_test_output_dir STATIC support/MOM_test_output_dir.cpp)
+target_include_directories(MOM_test_output_dir PUBLIC support)
+target_link_libraries(MOM_test_output_dir PUBLIC GTest::gtest MOM_config_src_infra)
+
 add_executable(test_MOM_logger MOM_logger/test_MOM_logger.cpp)
 add_executable(test_MOM_nml_parser MOM_nml_parser/test_MOM_nml_parser.cpp)
 add_executable(test_MOM_io MOM_io/test_MOM_io.cpp)
@@ -52,7 +57,8 @@ target_link_libraries(test_MOM_io GTest::gtest_main MOM_src_framework)
 target_link_libraries(test_MOM_directories GTest::gtest_main MOM_src_framework)
 target_link_libraries(test_MOM_file_parser GTest::gtest_main MOM_src_framework)
 target_link_libraries(test_MOM_document GTest::gtest_main MOM_src_framework)
-target_link_libraries(test_MOM_model GTest::gtest MOM_src_core MOM_config_src_infra)
+target_link_libraries(test_MOM_model GTest::gtest MOM_src_core MOM_config_src_infra
+                      MOM_test_output_dir)
 target_link_libraries(test_MOM_domains GTest::gtest MOM_src_framework MOM_config_src_infra)
 target_link_libraries(test_MOM_grid GTest::gtest MOM_src_initialization MOM_config_src_infra)
 target_link_libraries(test_MOM_fixed_initialization GTest::gtest MOM_src_initialization MOM_config_src_infra)
@@ -170,7 +176,7 @@ set_tests_properties(test_MOM_coms_mpi PROPERTIES LABELS "mpi" PROCESSORS 2)
 # Tests the integrated diagnostics (the energy file).
 add_executable(test_MOM_sum_output MOM_sum_output/test_MOM_sum_output.cpp)
 target_link_libraries(test_MOM_sum_output GTest::gtest MOM_src_diagnostics
-                      MOM_src_initialization MOM_config_src_infra)
+                      MOM_src_initialization MOM_config_src_infra MOM_test_output_dir)
 gtest_discover_tests(test_MOM_sum_output PROPERTIES LABELS "unit")
 add_test(NAME test_MOM_sum_output_mpi
          COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
