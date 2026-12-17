@@ -518,10 +518,11 @@ std::optional<EnergyStats> SumOutput::write_energy(const amrex::MultiFab &u,
       // defer: create or reopen the netCDF energy file (energyfile_ + ".nc"),
       //        once TIM has a netCDF writer.
     }
-    // MOM6's FATAL on the root PE aborts the whole run. Here a fatal throws
-    // on the PEs that call it, so the root PE's result is shared and all PEs
-    // throw together. Had the root PE thrown alone, the others would be left
-    // waiting in the reproducing sums below.
+    // MOM6's FATAL on the root PE aborts the whole run, and so would
+    // logger::fatal. The root PE's result is still shared, so that every PE
+    // stops with the same message, and so the tests, whose fatal handler
+    // throws instead, throw on every PE: had the root PE thrown alone, the
+    // others would be left waiting in the reproducing sums below.
     sum_across_PEs(open_failed);
     if (open_failed > 0) logger::fatal("write_energy: Unable to open ", energyfile_, ".");
   }

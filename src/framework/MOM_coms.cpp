@@ -409,11 +409,11 @@ ReproducingSum reproducing_sum(const amrex::MultiFab &mf) {
 
   // One collective sum for all the layers, followed by the counts of the PEs
   // that found a NaN, a value too large to convert, or an overflow. MOM6
-  // stops on the PE that finds one, since its FATAL aborts the whole run.
-  // Here a fatal throws on the PEs that call it, so the errors are summed
-  // with the layers and all PEs throw together. A PE that threw alone would
-  // leave the others waiting in this collective, or meet them in the next
-  // one with a different message.
+  // stops on the PE that finds one, since its FATAL aborts the whole run,
+  // and so does logger::fatal. The errors are still summed with the layers,
+  // at no extra cost, so every PE reports the same error, and so the tests,
+  // whose fatal handler throws instead, throw on every PE: a PE that threw
+  // alone would leave the others waiting in this collective.
   constexpr int n_flags = 3;
   const int n_sums = nk * efp_digits;
   amrex::Vector<Long> buffer(n_sums + n_flags);

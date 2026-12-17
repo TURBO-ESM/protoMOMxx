@@ -3,9 +3,7 @@
  * @brief Driver program for protoMOMxx
  */
 
-#include <cstdlib>
 #include <exception>
-#include <iostream>
 
 #include "MOM.hpp"
 #include "MOM_directories.hpp"
@@ -21,14 +19,15 @@
 /// @param argv Parameter command line as array pointers.
 /// @return Exit code (0 for success, non-zero for failure)
 int main(int argc, char* argv[]) {
+  MOM::logger::info("Hello C++ world. This is protoMOMxx!");
+
+  // Initialize the infrastructure layer via MOM::Infra, a wrapper
+  // around TIM::Runtime. This initializes MPI and AMReX, which are
+  // finalized automatically when this scope exits. It is outside the try
+  // block, so MPI is still running when an exception is caught below.
+  const MOM::Infra infra(argc, argv);
+
   try {
-
-    MOM::logger::info("Hello C++ world. This is protoMOMxx!");
-
-    // Initialize the infrastructure layer via MOM::Infra, a wrapper
-    // around TIM::Runtime. This initializes MPI and AMReX, which are
-    // finalized automatically when this scope exits.
-    const MOM::Infra infra(argc, argv);
 
     // todo: ensemble manager (from the infrastructure layer.)
     const int ensemble_num = -1;
@@ -96,11 +95,11 @@ int main(int argc, char* argv[]) {
 
     return 0;
 
-  } catch (const MOM::logger::FatalError&) {
-    // Already logged by logger::fatal.
-    return EXIT_FAILURE;
   } catch (const std::exception& e) {
-    std::cerr << "protoMOMxx terminated with an unhandled exception: " << e.what() << std::endl;
-    return EXIT_FAILURE;
+    // Errors stop the run through logger::fatal, which aborts every PE. An
+    // exception that gets here (e.g., from the standard library) may have
+    // been thrown on this PE alone, and returning would leave the other PEs
+    // waiting in their next collective, so it stops the run the same way.
+    MOM::logger::fatal("protoMOMxx terminated with an unhandled exception: ", e.what());
   }
 }

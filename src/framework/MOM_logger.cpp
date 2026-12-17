@@ -1,16 +1,39 @@
 #include "MOM_logger.hpp"
 
+#include "MOM_error_infra.hpp"
+
 void MOM::logger::log_impl(LogLevel level, std::string_view message) {
-  if (level == LogLevel::FATAL || level == LogLevel::WARNING) {
+  if (level == LogLevel::FATAL) fatal_impl(message);
+  if (level == LogLevel::WARNING) {
     (*err_stream_) << message << '\n';
   } else if (level <= log_level_) {
     (*log_stream_) << message << '\n';
   }
-  if (level == LogLevel::FATAL) {
-    err_stream_->flush();
-    log_stream_->flush();
-    throw FatalError(std::string(message));
-  }
+}
+
+void MOM::logger::fatal_impl(std::string_view message) {
+  (*err_stream_) << message << '\n';
+  // An abort runs no destructors, so the streams are flushed here.
+  err_stream_->flush();
+  log_stream_->flush();
+  fatal_handler_(message);
+  // A handler that returns would let the caller go on past the error.
+  abort_on_fatal(message);
+}
+
+MOM::logger::FatalHandler MOM::logger::set_fatal_handler(FatalHandler handler) {
+  const FatalHandler previous = fatal_handler_;
+  fatal_handler_ = handler != nullptr ? handler : &abort_on_fatal;
+  return previous;
+}
+
+void MOM::logger::abort_on_fatal(std::string_view /*message*/) {
+  // The message is already on the error stream.
+  abort_all_PEs("FATAL error: stopping the run on all PEs.");
+}
+
+void MOM::logger::throw_fatal_error(std::string_view message) {
+  throw FatalError(std::string(message));
 }
 
 void MOM::logger::set_verbosity(LogLevel level) { 

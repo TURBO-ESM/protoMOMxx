@@ -120,8 +120,9 @@ struct ReproducingSum {
 /// @return The total, the layer sums and the EFP total.
 /// @throws logger::FatalError if the field is not cell-centered or has more
 ///         than one component, if there are too many PEs for the
-///         precision, or on a NaN or an overflow. A NaN or an overflow on
-///         any PE throws on every PE.
+///         precision, or on a NaN or an overflow, when the tests' fatal
+///         handler is installed (otherwise these stop the run). A NaN or an
+///         overflow on any PE is fatal on every PE.
 ReproducingSum reproducing_sum(const amrex::MultiFab &mf);
 
 } // namespace MOM

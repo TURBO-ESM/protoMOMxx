@@ -28,6 +28,12 @@ if(PROTOMOM_KERNELS_ONLY)
   return()
 endif()
 
+# Every test below, here and in the subdirectories, links the throwing fatal
+# handler, so logger::fatal throws FatalError instead of stopping the run.
+add_library(MOM_test_fatal_handler OBJECT support/MOM_test_fatal_handler.cpp)
+target_link_libraries(MOM_test_fatal_handler PRIVATE MOM_src_framework)
+link_libraries(MOM_test_fatal_handler)
+
 add_executable(test_MOM_logger MOM_logger/test_MOM_logger.cpp)
 add_executable(test_MOM_nml_parser MOM_nml_parser/test_MOM_nml_parser.cpp)
 add_executable(test_MOM_io MOM_io/test_MOM_io.cpp)
