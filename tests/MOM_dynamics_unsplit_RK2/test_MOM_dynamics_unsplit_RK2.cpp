@@ -126,6 +126,9 @@ TEST(DynUnsplitRK2Test, StateAtRestStaysNearRest) {
   // A bound well below that motion, which stays exactly 0 without a pressure
   // force [L T-1 ~> m s-1].
   constexpr amrex::Real min_velocity = 1.0e-10;
+  // A bound well above the accumulated transports at rest, about 3e-5 m3, which
+  // move only where the lower layer has vanished [H L2 ~> m3].
+  constexpr amrex::Real max_transport = 1.0e-2;
   for (const int n_boxes : {1, 6}) {
     MOM::RuntimeParams params(double_gyre_input());
     const MOM::Domain whole = MOM::make_domain(params);
@@ -154,6 +157,8 @@ TEST(DynUnsplitRK2Test, StateAtRestStaysNearRest) {
     EXPECT_LT(max_abs(state.u), max_velocity) << n_boxes << " boxes";
     EXPECT_LT(max_abs(state.v), max_velocity) << n_boxes << " boxes";
     EXPECT_GT(std::max(max_abs(state.u), max_abs(state.v)), min_velocity) << n_boxes << " boxes";
+    EXPECT_LT(max_abs(state.uhtr), max_transport) << n_boxes << " boxes";
+    EXPECT_LT(max_abs(state.vhtr), max_transport) << n_boxes << " boxes";
   }
 }
 
