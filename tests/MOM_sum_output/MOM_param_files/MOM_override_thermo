@@ -1,0 +1,3 @@
+! Added to double_gyre's MOM_input in the sum output tests:
+! ENABLE_THERMODYNAMICS = True, which is not implemented yet.
+#override ENABLE_THERMODYNAMICS = True

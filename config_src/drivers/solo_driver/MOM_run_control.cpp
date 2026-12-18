@@ -5,9 +5,7 @@
 
 #include <cmath>
 #include <filesystem>
-#include <iomanip>
 #include <numeric>
-#include <sstream>
 #include <vector>
 
 #include "MOM_logger.hpp"
@@ -15,24 +13,6 @@
 #include "MOM_string_utils.hpp"
 
 namespace MOM {
-
-namespace {
-
-// The units that DAYMAX and RESTINT are logged in, named after TIMEUNIT, as
-// MOM6's log_param_time names them.
-std::string time_units(double timeunit) {
-  if (std::abs(timeunit - 1.0) < 0.01) return "seconds";
-  if (std::abs(timeunit - 3600.0) < 1.0) return "hours";
-  if (std::abs(timeunit - 86400.0) < 1.0) return "days";
-  if (std::abs(timeunit - 3.1e7) < 1.0e6) return "years";
-  // Fortran's es8.2 format, e.g. "1.20E+03 sec".
-  std::ostringstream units;
-  units << std::uppercase << std::scientific << std::setprecision(2) << std::setw(8)
-        << timeunit << " sec";
-  return units.str();
-}
-
-} // namespace
 
 RunStart read_ocean_solo_nml(const std::string &nml_file, const std::string &restart_input_dir) {
 

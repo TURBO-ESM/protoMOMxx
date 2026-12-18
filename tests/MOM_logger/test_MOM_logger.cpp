@@ -65,7 +65,35 @@ TEST_F(MOMLoggerTest, MultiArgConcatenation) {
   EXPECT_NE(log_out.str().find("a1b"), std::string::npos);
 }
 
-// 7. FATAL throws FatalError
+// 7. FATAL throws FatalError with the tests' fatal handler, after writing
+//    the message to err_stream
 TEST_F(MOMLoggerTest, FatalThrowsFatalError) {
   EXPECT_THROW(MOM::logger::fatal("crash now"), MOM::logger::FatalError);
+  EXPECT_NE(err_out.str().find("crash now"), std::string::npos);
+}
+
+// 8. The generic log() at FATAL is fatal too
+TEST_F(MOMLoggerTest, LogAtFatalIsFatal) {
+  EXPECT_THROW(MOM::logger::log(MOM::logger::LogLevel::FATAL, "crash now"),
+               MOM::logger::FatalError);
+}
+
+// 9. The tests' fatal handler replaced the model's, which aborts
+TEST_F(MOMLoggerTest, SetFatalHandlerReturnsPrevious) {
+  const MOM::logger::FatalHandler previous =
+      MOM::logger::set_fatal_handler(&MOM::logger::abort_on_fatal);
+  EXPECT_EQ(previous, &MOM::logger::throw_fatal_error);
+  EXPECT_EQ(MOM::logger::set_fatal_handler(previous), &MOM::logger::abort_on_fatal);
+}
+
+// 10. With the model's fatal handler, FATAL stops the process (MPI_Abort
+//     under MPI, which this test does not start, so std::abort).
+TEST(MOMLoggerDeathTest, DefaultFatalHandlerAborts) {
+  EXPECT_DEATH(
+      {
+        MOM::logger::set_err_stream(std::cerr);
+        MOM::logger::set_fatal_handler(&MOM::logger::abort_on_fatal);
+        MOM::logger::fatal("crash now");
+      },
+      "crash now");
 }

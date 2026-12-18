@@ -227,8 +227,10 @@ The reproducing sum is *not* an FMS service. MOM6 implements it itself
 (`src/framework/MOM_coms.F90`, the extended-fixed-point algorithm of Hallberg &
 Adcroft 2014), using only plain integer reductions and a broadcast from the
 infra layer, which TIM supplies (`config_src/infra/TIM/MOM_coms_infra.F90`).
-protoMOMxx can port the algorithm directly, or use a library that implements
-it.
+protoMOMxx ports the algorithm directly (`src/framework/MOM_coms`), so its sums
+match MOM6's bit for bit, and takes the integer sums across PEs from
+`config_src/infra/MOM_coms_infra`, over TIM (`TIM::sum`). Only the reproducing
+version exists so far.
 
 **Parity harness:** Fortran MOM6 is assumed to exist indefinitely. Running the
 same configuration side by side (same `MOM_input`, comparable
@@ -401,12 +403,25 @@ almost no state, so these globals remain.) So:
 
 ## 9. No silent failures
 
-- **Error handling policy:** Host-side initialization and configuration errors
-  **throw**: `logger::fatal` logs the message and throws `FatalError`, which
-  the driver catches at the top level and turns into a nonzero exit. Device and
-  kernel code cannot throw and uses `amrex::Abort` (or `AMREX_ASSERT` in debug
-  builds). The kernel launch (§7) is where one policy ends and the other
-  begins. §15 describes how this works with TIM, which uses no exceptions.
+- **Error handling policy:** an unrecoverable error **stops the run on every
+  PE**, as MOM6's FATAL does through FMS (`mpp_error` calls `MPI_Abort`). In
+  host code, `logger::fatal` logs the message, flushes the log streams, and
+  calls the fatal handler, which by default calls `MPI_Abort` through
+  `config_src/infra/MOM_error_infra` (the analogue of MOM6's
+  `MOM_error_infra`) and `TIM::abort`. It can be called from any PE, alone:
+  no PE is left waiting in a collective, so a rank-local error (a file only
+  the root PE opens, a NaN on one PE) needs nothing more. Device and kernel
+  code uses `amrex::Abort` (or `AMREX_ASSERT` in debug builds), which also
+  aborts. Exceptions are not an error mechanism: the standard library and
+  the framework's parsers may throw internally, and the driver catches what
+  escapes, with MPI still running, and passes it to `logger::fatal`. The
+  tests install `logger::throw_fatal_error` as the handler
+  (`tests/support`), so a fatal error is checked with `EXPECT_THROW`. In a
+  test on more than one PE that is safe only where every PE throws, which is
+  why code that finds an error on one PE before a collective (e.g.,
+  `reproducing_sum`, `write_energy`) shares it, at no extra cost, so every
+  PE stops with the same message. An abort runs no destructors: data not yet
+  flushed to a file is lost, as in MOM6.
 - **Deferred features are guarded, not just commented:** when a ported code
   path leaves out a branch that a runtime parameter can still select (a
   coordinate option, a mode flag like `BOUSSINESQ`), the gap is an executable
@@ -579,8 +594,10 @@ plausibly come from TIM, AMReX, or protoMOMxx. The division:
   (`TIM::Domain`, `TIM::Stagger`), time and calendar (`TIM::Time`,
   `TIM::Duration`, `TIM::Date`, `TIM::Calendar`), parallel netCDF I/O and
   diagnostics (both planned, no C++ code yet), checksums (`TIM::checksum`),
-  and, once the §5 reproducing-sum service is
-  built, the plain reductions beneath it. TIM's C++ layer is object-based and
+  and the plain reductions beneath the §5 reproducing sum (`TIM::npes`,
+  `TIM::pe`, `TIM::root_pe`, `TIM::sum`, `TIM::max`, wrapped by
+  `config_src/infra/MOM_coms_infra` as MOM6's `MOM_coms_infra` wraps FMS's
+  `mpp_mod`). TIM's C++ layer is object-based and
   singleton-free by design (communicators and calendars are passed explicitly),
   so it satisfies §8.
 - **Owned by protoMOMxx:** the runtime parameter system and its
@@ -625,15 +642,17 @@ plausibly come from TIM, AMReX, or protoMOMxx. The division:
   i.e., because the `std` one doesn't work correctly on some device backend.
   That case should be rare: use the AMReX version only after confirming the
   `std` one fails on a supported backend, and document.
-- **Error composition:** TIM's C++ layer uses no exceptions (a rank that throws
-  inside an MPI collective hangs the job, and device code cannot throw).
-  Recoverable outcomes come back as return codes or
-  `std::optional`, which protoMOMxx turns into its own policy (§9) at the call
-  site; unrecoverable conditions abort through `TIM::abort`, which calls
-  `MPI_Abort`. protoMOMxx accepts aborts during infrastructure startup (a
-  failed startup ends the process anyway); its own throw-based policy applies
-  to protoMOMxx host code, and exceptions never cross the TIM boundary in
-  either direction.
+- **Error composition:** the whole stack has one policy: an unrecoverable
+  error aborts the run on every PE (§9). Neither TIM's C++ layer nor
+  protoMOMxx uses exceptions as an error mechanism (a rank that throws inside
+  an MPI collective hangs the job, device code cannot throw, and exceptions
+  cannot cross into the Fortran of MOM6 or a coupler's cap). Recoverable
+  outcomes come back from TIM as return codes or `std::optional`, which
+  protoMOMxx handles at the call site; unrecoverable conditions abort through
+  `TIM::abort`, which calls `MPI_Abort`, and protoMOMxx's `logger::fatal`
+  ends there too. Exceptions never cross the TIM boundary in either
+  direction. Under a coupler, the cap can install its own fatal handler (e.g.,
+  the coupler's abort).
 - **Version discipline:** protoMOMxx pins a TIM commit and updates it
   deliberately, and one AMReX version serves the whole stack: TIM's `mom/cpp`
   kernels and protoMOMxx must link the same AMReX.
@@ -661,7 +680,8 @@ this document in the same PR.
 
 Each source directory is one CMake library, and the dependency graph has no
 cycles: `config_src/infra` (over `TIM::tim`) <- `src/framework` <- `src/types`
-<- `src/initialization` <- `src/core` <- the driver. Fortran MOM6 is a single
+<- `src/initialization` <- `src/core` <- the driver, with `src/diagnostics`
+on `src/types` beside `src/initialization`. Fortran MOM6 is a single
 link unit, which hides its directory-level cycles (the core calls
 parameterizations, which use the core's grid and variable types; initialization
 fills containers the core owns). `src/types` is our one addition to MOM6's

@@ -9,3 +9,6 @@ V_TRUNC_FILE = ""               ! default = ""
                                 ! The absolute path to a file into which the accelerations leading to meridional
                                 ! velocity truncations are written. Undefine this for efficiency if this
                                 ! diagnostic is not needed.
+WRITE_TRACER_MIN_MAX = False    ! default = False
+                                ! If true, write the maximum and minimum values of temperature, salinity and
+                                ! some tracer concentrations to stdout when the energy files are written.
