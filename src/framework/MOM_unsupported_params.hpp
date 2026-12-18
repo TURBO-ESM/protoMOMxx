@@ -32,10 +32,14 @@ template <typename T>
 void unsupported_param(RuntimeParams &params, const std::string &name,
                        const T &supported_value, const std::string &detail) {
   T value = supported_value;
-  params.get(name, value,
-             {.default_value = supported_value,
-              .desc = "Legacy MOM6 parameter; not supported by protoMOMxx.",
-              .do_not_log = true});
+  // A designated-initializer braced list passed directly as a template call's
+  // argument trips an NVHPC/EDG front-end parsing bug (misparses the fields as
+  // old-style GNU label designators); naming the options first sidesteps it.
+  ParamGetOptions options;
+  options.default_value = supported_value;
+  options.desc = "Legacy MOM6 parameter; not supported by protoMOMxx.";
+  options.do_not_log = true;
+  params.get(name, value, options);
   if (value != supported_value) {
     logger::warning(name, " is ignored; ", detail);
   }
