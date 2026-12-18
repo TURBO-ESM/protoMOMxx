@@ -19,16 +19,11 @@ void thickness_to_dz(const amrex::MultiFab &h, amrex::MultiFab &dz, const Vertic
     logger::fatal("thickness_to_dz: The non-Boussinesq mode is not implemented yet.");
   }
 
-  // The thickness-unit conversion factors at their Boussinesq values without
-  // rescaling. VerticalGrid defers them to the thickness/units layer.
-  constexpr amrex::Real H_to_Z = 1.0;
-  const amrex::Real H_to_RZ = GV.Rho0();
-
   for (amrex::MFIter mfi(h); mfi.isValid(); ++mfi) {
     MOM::thickness_to_dz_3d(mom_grow(mfi.validbox(), halo_size, halo_size),
                             mom_const_array(h, mfi), mom_array(dz, mfi),
                             /*spv_avg=*/amrex::Array4<const amrex::Real>{},
-                            /*boussinesq=*/true, H_to_Z, H_to_RZ, /*has_spv=*/false);
+                            /*boussinesq=*/true, GV.H_to_Z(), GV.H_to_RZ(), /*has_spv=*/false);
   }
 }
 

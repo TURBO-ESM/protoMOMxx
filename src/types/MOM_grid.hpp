@@ -65,6 +65,15 @@ public:
   /// @return The h-point bottom depth field.
   const amrex::MultiFab &bathyT() const { return fields_.bathyT; }
 
+  /// @brief The spatially varying time mean sea level, positive above the
+  /// reference height [Z ~> m].
+  /// @return The h-point mean sea level field.
+  const amrex::MultiFab &meanSL() const { return fields_.meanSL; }
+
+  /// @brief The radius of the planet [L ~> m].
+  /// @return The planet's radius.
+  amrex::Real Rad_Earth_L() const { return fields_.Rad_Earth_L; }
+
   /// @brief The land/sea mask at h points: 0 for land, 1 for ocean [nondim].
   /// @return The h-point mask field.
   const amrex::MultiFab &mask2dT() const { return fields_.mask2dT; }
