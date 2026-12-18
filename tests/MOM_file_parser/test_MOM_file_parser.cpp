@@ -463,6 +463,17 @@ TEST(MOMFileParserTest, OverrideModules) {
   rp.get("NEW_VAR", NEW_VAR);
   EXPECT_EQ(NEW_VAR, "xyz");
 
+  // As in MOM6, an override of a key that the first file doesn't set
+  // replaces the default.
+  int UNSET_INT = 0;
+  rp.get("UNSET_INT", UNSET_INT, {.default_value = 1});
+  EXPECT_EQ(UNSET_INT, 7);
+  bool UNSET_FLAG = false;
+  rp.open_block("KPP");
+  rp.get("UNSET_FLAG", UNSET_FLAG, {.default_value = false});
+  rp.close_block();
+  EXPECT_TRUE(UNSET_FLAG);
+
   // Those that are not overridden should retain their original values
   std::string B;
   rp.get("B", B);

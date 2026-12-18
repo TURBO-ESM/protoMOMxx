@@ -33,12 +33,13 @@ public:
   ///
   /// When is_override is false (default), inserts a new entry or accepts a
   /// duplicate only if the value matches exactly. Throws on conflicting duplicates.
-  /// When is_override is true, requires the key to already exist and replaces its value.
+  /// When is_override is true, sets the value whether or not the key already
+  /// exists, as MOM6 does, so an override can replace a default.
   ///
   /// @param key The parameter key.
   /// @param group The group (module/namelist) name.
   /// @param value The parameter value.
-  /// @param is_override If true, override an existing key (throws if key is missing).
+  /// @param is_override If true, set the key's value, replacing any earlier one.
   void insert(const std::string &key, const std::string &group, ParamValue value, bool is_override = false);
 
   /// @brief Look up a parameter value.
