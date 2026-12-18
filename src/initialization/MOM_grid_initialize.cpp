@@ -41,6 +41,8 @@ GridFields spherical_grid_fields(const Domain &domain, const GridExtents &extent
   // horizontal decomposition, created through the domain's field factories.
   GridFields fields;
 
+  fields.Rad_Earth_L = extents.rad_earth;
+
   fields.geoLatT = domain.make_h_field({.nk = 1});
   fields.geoLonT = domain.make_h_field({.nk = 1});
   fields.dxT = domain.make_h_field({.nk = 1});

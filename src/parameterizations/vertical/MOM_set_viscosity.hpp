@@ -3,6 +3,7 @@
 /// @brief The setup of the vertical viscosities: the bottom boundary layer and
 ///        the viscous surface mixed layer.
 
+#include <AMReX_GpuContainers.H>
 #include <AMReX_MultiFab.H>
 #include <AMReX_REAL.H>
 
@@ -13,6 +14,7 @@
 #include "MOM_porous_barrier.hpp"
 #include "MOM_vertical_grid.hpp"
 #include "MOM_visc_fields.hpp"
+#include "mom_set_viscosity.hpp"
 
 namespace MOM {
 
@@ -44,11 +46,16 @@ struct SetVisc {
   bool correct_BBL_bounds = false;  ///< If true, use the correct bounds on the bottom
                                     ///< boundary layer thickness and viscosity.
 
-  /// @brief Set the thickness, viscosity and turbulence velocity of the
-  /// bottom boundary layer, as MOM6's set_viscous_BBL does.
-  ///
-  /// For now it is a stub that leaves visc unchanged, so the bottom boundary
-  /// layer fields stay at 0.
+  /// The options of the bottom boundary layer in the form the kernel takes,
+  /// set from the ones above and the other options read by make_set_visc.
+  BBL_opts_CS_C BBL_opts{};
+  /// The target coordinate value (potential density) of each layer, on the
+  /// device [R ~> kg m-3].
+  amrex::Gpu::DeviceVector<amrex::Real> Rlay;
+
+  /// @brief Set the thickness and viscosity of the bottom boundary layer,
+  /// and the Rayleigh drag with DRAG_AS_BODY_FORCE, as MOM6's
+  /// set_viscous_BBL does. Without BOTTOMDRAGLAW it does nothing.
   /// @param u The zonal velocity [L T-1 ~> m s-1], at u points.
   /// @param v The meridional velocity [L T-1 ~> m s-1], at v points.
   /// @param h The layer thickness [H ~> m or kg m-2], at h points.
@@ -82,7 +89,8 @@ struct SetVisc {
 /// @param params Runtime parameters.
 /// @param visc The viscosities and bottom boundary layer properties. The
 ///        fields the options need are created in it.
-/// @return The module, referring to G, GV and pbv.
+/// @return The module, referring to G, GV and pbv, with a device copy of the
+///         layer densities.
 /// @throws logger::FatalError for options that are not implemented yet:
 ///         DEBUG, ADIABATIC = False, CHANNEL_DRAG, DYNAMIC_VISCOUS_ML,
 ///         CDRAG_MAP, BBL_USE_TIDAL_BG and BBL_USE_EOS. Also, as in MOM6, if

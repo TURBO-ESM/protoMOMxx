@@ -77,6 +77,20 @@ Grid make_grid(const Domain &domain, RuntimeParams &params) {
 
   GridFields fields = set_grid_metrics(domain, params);
 
+  // Read time mean sea level from file
+  bool read_meanSL_file = false;
+  params.get("READ_MEAN_SEA_LEVEL", read_meanSL_file,
+             {.default_value = false,
+              .desc = "If true, use a 2D map for time mean sea level, which is used to calculate "
+                      "time mean ocean total thickness."});
+  if (read_meanSL_file) {
+    // defer: set_meanSL_from_file
+    logger::fatal("make_grid: Reading the mean sea level from a file "
+                  "(READ_MEAN_SEA_LEVEL = True) is not implemented yet.");
+  }
+  fields.meanSL = domain.make_h_field({.nk = 1});
+  fields.meanSL.setVal(0.0);
+
   fields.bathyT = initialize_topography(domain, fields.geoLatT,
                                         fields.geoLonT, params);
 

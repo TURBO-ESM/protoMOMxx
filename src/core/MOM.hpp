@@ -35,6 +35,7 @@ public:
     bool fpmix = false;           ///< Use the FPMIX algorithm.
     bool debug = false;           ///< Write verbose debugging data.
     amrex::Real dt = 0.0;         ///< The baroclinic dynamics time step [T ~> s].
+    amrex::Real dt_therm = 0.0;   ///< The thermodynamic time step [T ~> s].
     int first_direction = 0;      ///< Which direction goes first in directionally
                                   ///< split updates: x if even, y if odd. MOM6
                                   ///< keeps it in G%first_direction.
